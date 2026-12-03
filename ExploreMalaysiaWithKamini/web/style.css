@@ -1,0 +1,383 @@
+/*
+To change this license header, choose License Headers in Project Properties.
+To change this template file, choose Tools | Templates
+and open the template in the editor.
+*/
+/* 
+    Created on : Dec 3, 2026, 3:20:13 PM
+    Author     : irdin
+*/
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+    background-color: #d6e6e8;
+    color: #1f2937;
+}
+
+/* Auth Pages (Login / Sign Up / Reset) */
+.auth-wrapper {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.auth-card {
+    background-color: #ffffff;
+    width: 100%;
+    max-width: 420px;
+    padding: 36px 32px;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.brand-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e5641;
+    text-align: center;
+    margin-bottom: 18px;
+    line-height: 1.3;
+}
+
+.auth-card h2 {
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+
+.auth-subtitle {
+    font-size: 14px;
+    color: #6b7280;
+    margin-bottom: 22px;
+}
+
+/* Dashboard Layout */
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 230px;
+    background-color: #95c2bd;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border-right: 1px solid #82b0ab;
+    flex-shrink: 0;
+}
+
+.sidebar-brand {
+    background-color: #1e5641;
+    color: #ffffff;
+    padding: 20px;
+    font-weight: 700;
+    font-size: 16px;
+    text-align: center;
+}
+
+.nav-links {
+    list-style: none;
+    padding: 16px 12px;
+    flex-grow: 1;
+}
+
+.nav-links li {
+    margin-bottom: 8px;
+}
+
+.nav-links a {
+    display: block;
+    padding: 10px 14px;
+    text-decoration: none;
+    color: #102a27;
+    font-weight: 600;
+    border-radius: 8px;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+    background-color: #3a756c;
+    color: #ffffff;
+}
+
+.sidebar-footer {
+    padding: 14px 16px;
+    border-top: 1px solid #82b0ab;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-user-info {
+    line-height: 1.4;
+    color: #102a27;
+    margin-bottom: 10px;
+}
+
+.btn-logout {
+    width: 100%;
+    text-align: center;
+    background-color: #ffffff;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    display: block;
+}
+
+.btn-logout:hover {
+    background-color: #fee2e2;
+    color: #7f1d1d;
+}
+
+/* Main Content */
+.main-content {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.topbar {
+    background-color: #ffffff;
+    padding: 18px 28px;
+    border-bottom: 1px solid #d1d5db;
+}
+
+.topbar h1 {
+    font-size: 20px;
+}
+
+.topbar p {
+    font-size: 13px;
+    color: #6b7280;
+}
+
+.content-area {
+    padding: 24px 28px;
+}
+
+/* Banners & Cards */
+.welcome-banner {
+    background-color: #1e5641;
+    color: #ffffff;
+    padding: 20px 24px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+}
+
+.alert-banner {
+    padding: 14px 18px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 14px;
+}
+
+.alert-red {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+.alert-yellow {
+    background-color: #fef3c7;
+    color: #856404;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.stat-card,
+.panel-card {
+    background-color: #ffffff;
+    padding: 18px;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.stat-number {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 6px 0;
+}
+
+/* Forms & Buttons */
+.form-group {
+    margin-bottom: 14px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.form-control {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    background-color: #ffffff;
+}
+
+.btn {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-primary {
+    background-color: #1e5641;
+    color: #ffffff;
+}
+
+.btn-primary:hover {
+    background-color: #164231;
+}
+
+.btn-block {
+    width: 100%;
+    text-align: center;
+}
+
+.btn-sm {
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.btn-danger {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+
+.btn-info {
+    background-color: #e0f2fe;
+    color: #0369a1;
+}
+
+/* Tables & Badges */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+}
+
+th,
+td {
+    text-align: left;
+    padding: 12px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+}
+
+th {
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #6b7280;
+}
+
+.badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.badge-active,
+.badge-confirmed {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.badge-pending {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-cancelled {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+/* Tour Cards Grid (Browse Tours) */
+.tours-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    margin-top: 18px;
+}
+
+.tour-card {
+    background-color: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.tour-img-placeholder {
+    height: 150px;
+    background-color: #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #4b5563;
+    font-weight: 600;
+}
+
+.tour-body {
+    padding: 16px;
+}
+
+.tour-footer {
+    padding: 12px 16px;
+    border-top: 1px solid #f3f4f6;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Modal */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background-color: rgba(0, 0, 0, 0.45);
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-box {
+    background-color: #ffffff;
+    padding: 24px;
+    border-radius: 14px;
+    width: 95%;
+    max-width: 520px;
+}
