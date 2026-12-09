@@ -4,6 +4,9 @@
     Author     : irdin
 --%>
 
+<%@page import="model.Payment"%>
+<%@page import="model.Refund"%>
+<%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -15,6 +18,16 @@
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
+        function openReceipt(payId, bookingId, amount) {
+            document.getElementById('recPaymentId').value = payId;
+            document.getElementById('recMeta').innerText = 'Payment: ' + payId + ' | Booking: ' + bookingId + ' | Amount: RM' + amount;
+            toggleModal('receiptModal', true);
+        }
+        function openRefund(refundId, bookingId, amount) {
+            document.getElementById('refId').value = refundId;
+            document.getElementById('refMeta').innerText = 'Refund: ' + refundId + ' | Booking: ' + bookingId + ' | Amount: RM' + amount;
+            toggleModal('refundModal', true);
+        }
     </script>
 </head>
 <body>
@@ -23,12 +36,12 @@
         <div>
             <div class="sidebar-brand">Explore Malaysia with Kamini</div>
             <ul class="nav-links">
-                <li><a href="admin-dashboard.jsp">Dashboard</a></li>
-                <li><a href="manage-packages.jsp">Packages</a></li>
-                <li><a href="manage-schedules.jsp">Schedules</a></li>
-                <li><a href="manage-bookings.jsp">Bookings</a></li>
-                <li><a href="manage-payments.jsp" class="active">Payments <span>1</span></a></li>
-                <li><a href="reports.jsp">Reports</a></li>
+                <li><a href="<%= request.getContextPath() %>/admin-dashboard">Dashboard</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-packages">Packages</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-schedules">Schedules</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-bookings">Bookings</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-payments" class="active">Payments <span>1</span></a></li>
+                <li><a href="<%= request.getContextPath() %>/reports">Reports</a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -36,7 +49,7 @@
                 <strong>Kamini</strong><br>
                 <span>kamini@gmail.com</span>
             </div>
-            <a href="login.jsp" type="button" class="btn-logout">Log Out</a>
+            <a href="<%= request.getContextPath() %>/auth?action=logout" class="btn-logout">Log Out</a>
         </div>
     </aside>
 
@@ -47,81 +60,120 @@
         </header>
 
         <div class="content-area">
-            <div class="alert-banner alert-red"><span>2 bookings have not uploaded a payment receipt yet. Nothing for you to do.</span></div>
+            <% if (request.getAttribute("statusMsg") != null) { %>
+                <div class="alert-banner alert-green"><%= request.getAttribute("statusMsg") %></div>
+            <% } %>
+            <% if (request.getAttribute("errorMsg") != null) { %>
+                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+            <% } %>
 
             <div class="panel-card">
-                <div class="tabs">
-                    <span class="tab-item">Not Paid Yet (2)</span>
-                    <span class="tab-item">To Check (1)</span>
-                    <span class="tab-item">Approved (7)</span>
-                    <span class="tab-item">Not Accepted (0)</span>
-                    <span class="tab-item active">All Receipts (10)</span>
-                    <span class="tab-item">Refunds (2)</span>
-                </div>
+                <h3>Payment Receipts</h3>
+                <%
+                    List<Payment> payments = (List<Payment>) request.getAttribute("payments");
+                    if (payments != null && !payments.isEmpty()) {
+                        for (Payment p : payments) {
+                %>
+                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <span class="badge badge-pending"><%= p.getStatus() %></span> <strong><%= p.getBookingId() %></strong><br>
+                            <small style="color:#6b7280;">Payment ID: <%= p.getPaymentId() %></small>
+                        </div>
+                        <div style="text-align:right;">
+                            <strong>RM<%= p.getAmount() %></strong><br>
+                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openReceipt('<%= p.getPaymentId() %>','<%= p.getBookingId() %>','<%= p.getAmount() %>')">Review</button>
+                        </div>
+                    </div>
+                <%
+                        }
+                    } else {
+                %>
+                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <span class="badge badge-pending">Waiting for Check</span> <strong>BK-00022</strong><br>
+                            <strong>Batu Caves &amp; Cultural Tour</strong><br>
+                            <small style="color:#6b7280;">Sarah Lee - 28 Oct 2026, 22:01</small>
+                        </div>
+                        <div style="text-align:right;">
+                            <strong>RM500.00</strong><br>
+                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openReceipt('PAY001','BK-00022','500.00')">Review</button>
+                        </div>
+                    </div>
+                <%
+                    }
+                %>
 
-                <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                        <span class="badge badge-pending">Waiting for Check</span> <strong>BK-00022</strong><br>
-                        <strong>Batu Caves &amp; Cultural Tour</strong><br>
-                        <small style="color:#6b7280;">Sarah Lee - 28 Oct 2026, 22:01</small>
+                <h3 style="margin-top:18px;">Refunds Queue</h3>
+                <%
+                    List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
+                    if (refunds != null && !refunds.isEmpty()) {
+                        for (Refund rf : refunds) {
+                %>
+                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <span class="badge badge-pending"><%= rf.getStatus() %></span> <strong><%= rf.getBookingId() %></strong><br>
+                            <small style="color:#6b7280;"><%= rf.getBankName() %> - <%= rf.getAccountHolder() %> - <%= rf.getAccountNumber() %></small>
+                        </div>
+                        <div style="text-align:right;">
+                            <strong>RM<%= rf.getAmount() %></strong><br>
+                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openRefund('<%= rf.getRefundId() %>','<%= rf.getBookingId() %>','<%= rf.getAmount() %>')">Process</button>
+                        </div>
                     </div>
-                    <div style="text-align:right;">
-                        <strong>RM500.00</strong><br>
-                        <button class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="toggleModal('receiptModal', true)">Review</button>
+                <%
+                        }
+                    } else {
+                %>
+                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <span class="badge badge-pending">Ready to Transfer</span> <strong>BK-00026</strong><br>
+                            <strong>Malacca Heritage Day Trip</strong><br>
+                            <small style="color:#6b7280;">Refund Queue - Sarah Lee</small>
+                        </div>
+                        <div style="text-align:right;">
+                            <strong>RM1,260.00</strong><br>
+                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openRefund('RFD001','BK-00026','1260.00')">Process</button>
+                        </div>
                     </div>
-                </div>
-
-                <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                        <span class="badge badge-pending">Ready to Transfer</span> <strong>BK-00026</strong><br>
-                        <strong>Malacca Heritage Day Trip</strong><br>
-                        <small style="color:#6b7280;">Refund Queue - Sarah Lee</small>
-                    </div>
-                    <div style="text-align:right;">
-                        <strong>RM1,260.00</strong><br>
-                        <button class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="toggleModal('refundModal', true)">Process</button>
-                    </div>
-                </div>
+                <%
+                    }
+                %>
             </div>
         </div>
     </main>
 </div>
 
-<!-- Check Payment Receipt Modal -->
 <div id="receiptModal" class="modal-overlay">
     <div class="modal-box">
         <h3>Check Payment Receipt</h3>
-        <p style="font-size:12px;color:#6b7280;">Booking Ref: BK-00022 | Customer: Sarah Lee | Amount: RM500.00</p>
-        <div class="tour-img-box" style="margin:12px 0;">Uploaded Receipt Preview (receipt.jpg)</div>
-        <div class="form-group">
-            <label>Reason for rejecting (if rejecting)</label>
-            <select class="form-control"><option value="">-- Select a reason --</option><option>Receipt is unclear or incomplete</option><option>Amount does not match</option></select>
-        </div>
-        <div class="form-group"><label>Message to the customer (optional)</label><input type="text" class="form-control"></div>
-        <div style="display:flex;justify-content:space-between;margin-top:14px;">
-            <button class="btn btn-secondary" onclick="toggleModal('receiptModal', false)">Cancel</button>
-            <div>
-                <button class="btn btn-danger" onclick="if(confirm('Reject this receipt? The customer will see your reason and can upload one more receipt.')) { alert('Receipt rejected (UI preview).'); toggleModal('receiptModal', false); }">Reject</button>
-                <button class="btn btn-primary" onclick="if(confirm('Approve this receipt? Only approve if the full amount is in your bank account. The booking will be confirmed.')) { alert('Receipt approved (UI preview).'); toggleModal('receiptModal', false); }">Approve</button>
+        <p id="recMeta" style="font-size:12px;color:#6b7280;"></p>
+        <div class="tour-img-box" style="margin:12px 0;">Uploaded Receipt Preview</div>
+        <form action="<%= request.getContextPath() %>/manage-payments" method="post">
+            <input type="hidden" name="action" value="verify">
+            <input type="hidden" name="paymentId" id="recPaymentId">
+            <div class="form-group">
+                <label>Decision</label>
+                <select name="decision" class="form-control">
+                    <option value="APPROVED">Approve Receipt</option>
+                    <option value="NOT ACCEPTED">Reject Receipt</option>
+                </select>
             </div>
-        </div>
+            <div class="form-group"><label>Reason / Note</label><input type="text" name="reason" class="form-control"></div>
+            <div style="text-align:right;">
+                <button type="button" class="btn btn-secondary" onclick="toggleModal('receiptModal', false)">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Decision</button>
+            </div>
+        </form>
     </div>
 </div>
 
-<!-- Refund Modal -->
 <div id="refundModal" class="modal-overlay">
     <div class="modal-box">
-        <h3>Refund</h3>
-        <p style="font-size:12px;color:#6b7280;">Booking Ref: BK-00026 - Ready to Transfer</p>
-        <div class="panel-card" style="background:#f9fafb;padding:12px;margin:10px 0;">
-            <strong>Customer:</strong> Sarah Lee | <strong>Refund Amount:</strong> RM1,260.00<br>
-            <strong>Bank Account:</strong> MAYBANK ISLAMIC BERHAD - SARAH LEE - 512345678900
-        </div>
-        <form onsubmit="event.preventDefault(); if(confirm('Have you already transferred the money? Once completed, this refund is locked and cannot be changed.')) { alert('Refund completed (UI preview).'); toggleModal('refundModal', false); }">
-            <div class="form-group"><label>Transaction Reference</label><input type="text" class="form-control" required></div>
-            <div class="form-group"><label>Transfer Date</label><input type="date" class="form-control" required></div>
-            <div class="form-group"><label>Bank Transfer Receipt</label><input type="file" class="form-control"></div>
-            <div class="form-group"><label>Notes (optional)</label><input type="text" class="form-control"></div>
+        <h3>Complete Refund</h3>
+        <p id="refMeta" style="font-size:12px;color:#6b7280;"></p>
+        <form action="<%= request.getContextPath() %>/manage-payments" method="post">
+            <input type="hidden" name="action" value="refund">
+            <input type="hidden" name="refundId" id="refId">
+            <div class="form-group"><label>Transaction Reference*</label><input type="text" name="transferRef" class="form-control" required></div>
             <div style="text-align:right;">
                 <button type="button" class="btn btn-secondary" onclick="toggleModal('refundModal', false)">Close</button>
                 <button type="submit" class="btn btn-primary">Complete Refund</button>
