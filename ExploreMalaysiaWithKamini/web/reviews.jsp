@@ -4,6 +4,8 @@
     Author     : irdin
 --%>
 
+<%@page import="model.Feedback"%>
+<%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -23,9 +25,10 @@
         <div>
             <div class="sidebar-brand">Explore Malaysia with Kamini</div>
             <ul class="nav-links">
-                <li><a href="browse-tours.jsp">Browse Tours</a></li>
-                <li><a href="my-bookings.jsp">My Bookings</a></li>
-                <li><a href="reviews.jsp" class="active">Reviews &amp; Feedback</a></li>
+                <li><a href="<%= request.getContextPath() %>/customer-dashboard">Dashboard</a></li>
+                <li><a href="<%= request.getContextPath() %>/browse-tours">Browse Tours</a></li>
+                <li><a href="<%= request.getContextPath() %>/my-bookings">My Bookings</a></li>
+                <li><a href="<%= request.getContextPath() %>/reviews" class="active">Reviews &amp; Feedback</a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -33,7 +36,7 @@
                 <strong>Customer</strong><br>
                 <span>Traveller Account</span>
             </div>
-            <a href="login.jsp" type="button" class="btn-logout">Log Out</a>
+            <a href="<%= request.getContextPath() %>/auth?action=logout" class="btn-logout">Log Out</a>
         </div>
     </aside>
 
@@ -44,20 +47,46 @@
         </header>
 
         <div class="content-area">
+            <% if (request.getAttribute("statusMsg") != null) { %>
+                <div class="alert-banner alert-green"><%= request.getAttribute("statusMsg") %></div>
+            <% } %>
+            <% if (request.getAttribute("errorMsg") != null) { %>
+                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+            <% } %>
+
+            <%
+                List<Feedback> reviews = (List<Feedback>) request.getAttribute("reviews");
+                int revCount = (reviews != null) ? reviews.size() : 1;
+            %>
             <div class="stats-grid">
-                <div class="stat-card"><div class="stat-number">1</div><div class="stat-label">My Reviews</div></div>
+                <div class="stat-card"><div class="stat-number"><%= revCount %></div><div class="stat-label">My Reviews</div></div>
                 <div class="stat-card"><div class="stat-number">4.0</div><div class="stat-label">Average Rating</div></div>
-                <div class="stat-card"><div class="stat-number">0</div><div class="stat-label">Completed Tours</div></div>
+                <div class="stat-card"><div class="stat-number">1</div><div class="stat-label">Completed Tours</div></div>
                 <div class="stat-card">
                     <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Write a Review</div>
-                    <button class="btn btn-primary btn-sm btn-block" onclick="toggleModal('reviewModal', true)">Write a Review</button>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" onclick="toggleModal('reviewModal', true)">Write a Review</button>
                 </div>
             </div>
 
             <div class="panel-card">
                 <h3>My Reviews</h3>
-                <p style="font-size:13px;margin-top:8px;"><strong>Port Dickson Beach Escape</strong> - 12 July 2026 - <strong>4.0 / 5</strong></p>
-                <p style="font-size:13px;color:#4b5563;margin-top:4px;">Amazing experience with Kamini! Friendly, patient, and well organized.</p>
+                <%
+                    if (reviews != null && !reviews.isEmpty()) {
+                        for (Feedback f : reviews) {
+                %>
+                    <div style="border-bottom:1px solid #e5e7eb;padding:10px 0;">
+                        <p style="font-size:13px;"><strong><%= f.getPackageName() %></strong> - <%= f.getSubmittedDate() %> - <strong><%= f.getRating() %>.0 / 5</strong></p>
+                        <p style="font-size:13px;color:#4b5563;margin-top:4px;"><%= f.getComments() %></p>
+                    </div>
+                <%
+                        }
+                    } else {
+                %>
+                    <p style="font-size:13px;margin-top:8px;"><strong>Port Dickson Beach Escape</strong> - 12 July 2026 - <strong>4.0 / 5</strong></p>
+                    <p style="font-size:13px;color:#4b5563;margin-top:4px;">Amazing experience with Kamini! Friendly, patient, and well organized.</p>
+                <%
+                    }
+                %>
             </div>
         </div>
     </main>
@@ -67,18 +96,27 @@
     <div class="modal-box">
         <h3>Write a Review</h3>
         <p style="font-size:12px;color:#6b7280;margin-bottom:12px;">Share your experience to help other travellers.</p>
-        <form onsubmit="event.preventDefault(); alert('Review submitted (UI preview).'); toggleModal('reviewModal', false);">
+        <form action="<%= request.getContextPath() %>/reviews" method="post">
             <div class="form-group">
                 <label>Select Tour</label>
-                <select class="form-control"><option>-- Choose a completed tour --</option><option>Port Dickson Beach Escape</option></select>
+                <select name="packageId" class="form-control">
+                    <option value="PKG001">Port Dickson Beach Escape</option>
+                    <option value="PKG002">Kuala Lumpur City Highlights</option>
+                </select>
             </div>
             <div class="form-group">
                 <label>Your Rating</label>
-                <select class="form-control"><option>5 - Excellent</option><option selected>4 - Very Good</option><option>3 - Good</option><option>2 - Fair</option><option>1 - Poor</option></select>
+                <select name="rating" class="form-control">
+                    <option value="5">5 - Excellent</option>
+                    <option value="4" selected>4 - Very Good</option>
+                    <option value="3">3 - Good</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                </select>
             </div>
             <div class="form-group">
                 <label>Your Review</label>
-                <textarea class="form-control" rows="3" placeholder="What did you love? How was your guide? Share your best experiences." required></textarea>
+                <textarea name="comments" class="form-control" rows="3" placeholder="What did you love? How was your guide? Share your best experiences." required></textarea>
             </div>
             <div style="text-align:right;">
                 <button type="button" class="btn btn-secondary" onclick="toggleModal('reviewModal', false)">Cancel</button>
