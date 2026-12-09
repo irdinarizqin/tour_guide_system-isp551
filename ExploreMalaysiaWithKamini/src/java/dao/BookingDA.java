@@ -1,0 +1,124 @@
+/*
+ * To change this license header, choose License Headers in Project Properties.
+ * To change this template file, choose Tools | Templates
+ * and open the template in the editor.
+ */
+package dao;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import model.Booking;
+
+public class BookingDA {
+
+    public String insertBooking(Booking b) throws SQLException {
+        if (b.getBookingId() == null || b.getBookingId().isEmpty()) {
+            b.setBookingId("BK" + String.format("%05d", new Random().nextInt(99999)));
+        }
+        if (b.getBookingDate() == null) {
+            b.setBookingDate(LocalDate.now());
+        }
+        if (b.getPaymentDeadline() == null) {
+            b.setPaymentDeadline(LocalDateTime.now().plusHours(24));
+        }
+
+        String sql = "INSERT INTO BOOKING (BOOKING_ID, CUSTOMER_ID, SCHEDULE_ID, STATUS, NUMBER_OF_PARTICIPANTS, "
+                   + "PICKUP_DETAILS, HOTEL_NAME, SPECIAL_REQUESTS, TOTAL_PRICE, BOOKING_DATE, PAYMENT_DEADLINE) "
+                   + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, b.getBookingId());
+            ps.setString(2, b.getCustomerId());
+            ps.setString(3, b.getScheduleId());
+            ps.setString(4, b.getStatus());
+            ps.setInt(5, b.getNumberOfParticipants());
+            ps.setString(6, b.getPickupDetails());
+            ps.setString(7, b.getHotelName());
+            ps.setString(8, b.getSpecialRequests());
+            ps.setBigDecimal(9, b.getTotalPrice());
+            ps.setDate(10, java.sql.Date.valueOf(b.getBookingDate()));
+            ps.setTimestamp(11, Timestamp.valueOf(b.getPaymentDeadline()));
+            ps.executeUpdate();
+            return b.getBookingId();
+        }
+    }
+
+    public List<Booking> findBookingsWithDetails(String customerId) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+            "SELECT b.*, c.NAME AS CUST_NAME, p.TOUR_NAME, s.TOUR_DATE "
+          + "FROM BOOKING b "
+          + "JOIN CUSTOMER c ON b.CUSTOMER_ID = c.ACCOUNT_ID "
+          + "JOIN SCHEDULE s ON b.SCHEDULE_ID = s.SCHEDULE_ID "
+          + "JOIN TOUR_PACKAGE p ON s.PACKAGE_ID = p.PACKAGE_ID "
+        );
+        boolean filter = (customerId != null && !customerId.isEmpty());
+        if (filter) {
+            sql.append("WHERE b.CUSTOMER_ID = ? ");
+        }
+        sql.append("ORDER BY b.BOOKING_DATE DESC");
+
+        List<Booking> list = new ArrayList<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            if (filter) {
+                ps.setString(1, customerId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Booking b = new Booking();
+                    b.setBookingId(rs.getString("BOOKING_ID"));
+                    b.setCustomerId(rs.getString("CUSTOMER_ID"));
+                    b.setCustomerName(rs.getString("CUST_NAME"));
+                    b.setPackageName(rs.getString("TOUR_NAME"));
+                    java.sql.Date td = rs.getDate("TOUR_DATE");
+                    if (td != null) {
+                        b.setTourDate(td.toLocalDate());
+                    }
+                    b.setScheduleId(rs.getString("SCHEDULE_ID"));
+                    b.setStatus(rs.getString("STATUS"));
+                    b.setNumberOfParticipants(rs.getInt("NUMBER_OF_PARTICIPANTS"));
+                    b.setPickupDetails(rs.getString("PICKUP_DETAILS"));
+                    b.setHotelName(rs.getString("HOTEL_NAME"));
+                    b.setSpecialRequests(rs.getString("SPECIAL_REQUESTS"));
+                    b.setTotalPrice(rs.getBigDecimal("TOTAL_PRICE"));
+                    java.sql.Date bd = rs.getDate("BOOKING_DATE");
+                    if (bd != null) {
+                        b.setBookingDate(bd.toLocalDate());
+                    }
+                    list.add(b);
+                }
+            }
+        }
+        return list;
+    }
+
+    public boolean updateStatus(String bookingId, String status) throws SQLException {
+        String sql = "UPDATE BOOKING SET STATUS = ? WHERE BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setString(2, bookingId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public boolean cancelBooking(String bookingId, String by, String reason, String note) throws SQLException {
+        String sql = "UPDATE BOOKING SET STATUS = 'CANCELLED', CANCELLED_BY = ?, CANCELLATION_REASON = ?, CANCELLATION_NOTE = ?, CANCELLED_DATE = CURRENT_DATE WHERE BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, by);
+            ps.setString(2, reason);
+            ps.setString(3, note);
+            ps.setString(4, bookingId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+}
