@@ -11,7 +11,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"> 
     <title>Manage Payments - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="style.css">
     <script>
