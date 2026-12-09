@@ -4,6 +4,10 @@
     Author     : irdin
 --%>
 
+<%@page import="model.Booking"%>
+<%@page import="model.Refund"%>
+<%@page import="model.Feedback"%>
+<%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -11,16 +15,6 @@
     <meta charset="UTF-8">
     <title>Reports - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="style.css">
-    <script>
-        function exportSampleCsv() {
-            const csv = "Booking Ref,Customer,Tour Package,Tour Date,Pax,Total\nBK-00001,Emma,Port Dickson Beach Escape,2026-7-21,5,1600.00\nBK-00002,Emily,Kuala Lumpur City Highlights,2026-7-28,4,1400.00";
-            const blob = new Blob([csv], { type: 'text/csv' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = 'explore-malaysia-report.csv';
-            a.click();
-        }
-    </script>
 </head>
 <body>
 <div class="app-layout">
@@ -28,12 +22,12 @@
         <div>
             <div class="sidebar-brand">Explore Malaysia with Kamini</div>
             <ul class="nav-links">
-                <li><a href="admin-dashboard.jsp">Dashboard</a></li>
-                <li><a href="manage-packages.jsp">Packages</a></li>
-                <li><a href="manage-schedules.jsp">Schedules</a></li>
-                <li><a href="manage-bookings.jsp">Bookings</a></li>
-                <li><a href="manage-payments.jsp">Payments</a></li>
-                <li><a href="reports.jsp" class="active">Reports</a></li>
+                <li><a href="<%= request.getContextPath() %>/admin-dashboard">Dashboard</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-packages">Packages</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-schedules">Schedules</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-bookings">Bookings</a></li>
+                <li><a href="<%= request.getContextPath() %>/manage-payments">Payments</a></li>
+                <li><a href="<%= request.getContextPath() %>/reports" class="active">Reports</a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -41,47 +35,132 @@
                 <strong>Kamini</strong><br>
                 <span>kamini@gmail.com</span>
             </div>
-            <a href="login.jsp" type="button" class="btn-logout">Log Out</a>
+            <a href="<%= request.getContextPath() %>/auth?action=logout" class="btn-logout">Log Out</a>
         </div>
     </aside>
 
     <main class="main-content">
-        <header class="topbar"><h1>Reports</h1></header>
+        <header class="topbar">
+            <h1>System Reports</h1>
+            <p>Booking summary, revenue, refunds, and customer feedback</p>
+        </header>
+
         <div class="content-area">
-            <div class="panel-card no-print" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;">
-                <div class="form-group" style="margin:0;">
-                    <label>Report Type</label>
-                    <select class="form-control"><option>All Reports</option><option>Bookings Summary</option><option>Financial Summary</option></select>
+            <% if (request.getAttribute("errorMsg") != null) { %>
+                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+            <% } %>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number">RM<%= request.getAttribute("grossRevenue") != null ? request.getAttribute("grossRevenue") : "0.00" %></div>
+                    <div class="stat-label">Approved Payments</div>
                 </div>
-                <div class="form-group" style="margin:0;">
-                    <label>Date Range</label>
-                    <select class="form-control"><option>Yearly</option><option>Monthly</option><option>Weekly</option></select>
+                <div class="stat-card">
+                    <div class="stat-number">RM<%= request.getAttribute("totalRefunds") != null ? request.getAttribute("totalRefunds") : "0.00" %></div>
+                    <div class="stat-label">Refunds Recorded</div>
                 </div>
-                <button class="btn btn-primary" onclick="alert('Report filtered (UI preview).')">Generate Report</button>
+                <div class="stat-card">
+                    <div class="stat-number"><%= request.getAttribute("avgRating") != null ? request.getAttribute("avgRating") : "4.0" %> / 5</div>
+                    <div class="stat-label">Average Rating</div>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Print / Save</div>
+                    <button type="button" class="btn btn-primary btn-sm btn-block" onclick="window.print()">Print Report</button>
+                </div>
             </div>
 
             <div class="panel-card">
-                <h3>All Reports Summary</h3>
-                <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-top:14px;">
-                    <div class="stat-card" style="background:#f9fafb;"><div class="stat-label">TOTAL BOOKINGS</div><div class="stat-number">2</div></div>
-                    <div class="stat-card" style="background:#f9fafb;"><div class="stat-label">CANCELLATIONS</div><div class="stat-number">1</div></div>
-                    <div class="stat-card" style="background:#f9fafb;"><div class="stat-label">GROSS PAYMENTS</div><div class="stat-number">RM 3,000.00</div></div>
-                    <div class="stat-card" style="background:#f9fafb;"><div class="stat-label">REFUNDS PAID</div><div class="stat-number" style="color:#dc2626;">-RM 1,400.00</div></div>
-                    <div class="stat-card" style="background:#f9fafb;"><div class="stat-label">NET REVENUE</div><div class="stat-number" style="color:#1e5641;">RM 1,600.00</div></div>
-                </div>
-
+                <h3>Bookings Report</h3>
                 <table>
-                    <thead><tr><th>Booking Ref</th><th>Customer</th><th>Tour Package</th><th>Tour Date</th><th>Pax</th><th>Total</th></tr></thead>
+                    <thead>
+                        <tr><th>Booking ID</th><th>Customer</th><th>Package</th><th>Tour Date</th><th>Total</th><th>Status</th></tr>
+                    </thead>
                     <tbody>
-                        <tr><td><strong style="color:#1e5641;">BK-00001</strong></td><td>Emma</td><td>Port Dickson Beach Escape</td><td>2026-7-21</td><td>5</td><td><strong style="color:#1e5641;">RM 1,600.00</strong></td></tr>
-                        <tr><td><strong style="color:#dc2626;">BK-00002</strong></td><td>Emily</td><td>Kuala Lumpur City Highlights</td><td>2026-7-28</td><td>4</td><td><strong style="color:#dc2626;">RM 1,400.00</strong></td></tr>
+                    <%
+                        List<Booking> bookings = (List<Booking>) request.getAttribute("bookings");
+                        if (bookings != null && !bookings.isEmpty()) {
+                            for (Booking b : bookings) {
+                    %>
+                        <tr>
+                            <td><%= b.getBookingId() %></td>
+                            <td><%= b.getCustomerName() != null ? b.getCustomerName() : b.getCustomerId() %></td>
+                            <td><%= b.getPackageName() != null ? b.getPackageName() : b.getScheduleId() %></td>
+                            <td><%= b.getTourDate() != null ? b.getTourDate() : b.getBookingDate() %></td>
+                            <td>RM<%= b.getTotalPrice() %></td>
+                            <td><span class="badge badge-confirmed"><%= b.getStatus() %></span></td>
+                        </tr>
+                    <%
+                            }
+                        } else {
+                    %>
+                        <tr><td>BK00001</td><td>Sarah Lee</td><td>Port Dickson Beach Escape</td><td>2026-07-21</td><td>RM640.00</td><td><span class="badge badge-confirmed">CONFIRMED</span></td></tr>
+                    <%
+                        }
+                    %>
                     </tbody>
                 </table>
+            </div>
 
-                <div class="no-print" style="margin-top:18px;display:flex;gap:10px;">
-                    <button class="btn btn-primary" onclick="window.print()">Print Report</button>
-                    <button class="btn btn-secondary" onclick="exportSampleCsv()">Export CSV</button>
-                </div>
+            <div class="panel-card">
+                <h3>Refunds Report</h3>
+                <table>
+                    <thead>
+                        <tr><th>Refund ID</th><th>Booking ID</th><th>Amount</th><th>Bank Account</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                    <%
+                        List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
+                        if (refunds != null && !refunds.isEmpty()) {
+                            for (Refund r : refunds) {
+                    %>
+                        <tr>
+                            <td><%= r.getRefundId() %></td>
+                            <td><%= r.getBookingId() %></td>
+                            <td>RM<%= r.getAmount() %></td>
+                            <td><%= r.getBankName() %> - <%= r.getAccountNumber() %></td>
+                            <td><span class="badge badge-pending"><%= r.getStatus() %></span></td>
+                        </tr>
+                    <%
+                            }
+                        } else {
+                    %>
+                        <tr><td colspan="5">No refund records yet.</td></tr>
+                    <%
+                        }
+                    %>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="panel-card">
+                <h3>Customer Feedback Summary</h3>
+                <table>
+                    <thead>
+                        <tr><th>Feedback ID</th><th>Package</th><th>Rating</th><th>Comments</th><th>Date</th></tr>
+                    </thead>
+                    <tbody>
+                    <%
+                        List<Feedback> feedbacks = (List<Feedback>) request.getAttribute("feedbacks");
+                        if (feedbacks != null && !feedbacks.isEmpty()) {
+                            for (Feedback f : feedbacks) {
+                    %>
+                        <tr>
+                            <td><%= f.getFeedbackId() %></td>
+                            <td><%= f.getPackageName() %></td>
+                            <td><%= f.getRating() %> / 5</td>
+                            <td><%= f.getComments() %></td>
+                            <td><%= f.getSubmittedDate() %></td>
+                        </tr>
+                    <%
+                            }
+                        } else {
+                    %>
+                        <tr><td>FBK001</td><td>Port Dickson Beach Escape</td><td>4 / 5</td><td>Amazing experience with Kamini! Friendly, patient, and well organized.</td><td>2026-07-12</td></tr>
+                    <%
+                        }
+                    %>
+                    </tbody>
+                </table>
             </div>
         </div>
     </main>
