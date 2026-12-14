@@ -24,10 +24,10 @@ public class BookingActionController extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         try {
             req.setAttribute("bookings", bookingDA.findBookingsWithDetails(null));
-            req.getRequestDispatcher("/manage-bookings.jsp").forward(req, resp);
+            req.getRequestDispatcher("/my-bookings.jsp").forward(req, resp);
         } catch (Exception e) {
             req.setAttribute("errorMsg", "Unable to load bookings: " + e.getMessage());
-            req.getRequestDispatcher("/manage-bookings.jsp").forward(req, resp);
+            req.getRequestDispatcher("/my-bookings.jsp").forward(req, resp);
         }
     }
 
