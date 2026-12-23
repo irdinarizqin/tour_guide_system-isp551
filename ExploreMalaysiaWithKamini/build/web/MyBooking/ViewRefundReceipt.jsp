@@ -9,7 +9,8 @@
     function openRefundReceipt(btn) {
         const d = btn.dataset;
         const needBank = d.status === 'NEED BANK';
-        const statusText = d.status === 'APPROVED' ? 'Transferred'
+        const isApproved = d.status === 'APPROVED';
+        const statusText = isApproved ? 'Transferred'
                 : (d.status === 'PENDING' ? 'Being processed (within 7 days)' : 'Waiting for your bank details');
         document.getElementById('vrTitle').innerText = d.pkg + ' - ' + d.id;
         document.getElementById('vrRefundId').innerText = d.refund;
@@ -18,6 +19,9 @@
         document.getElementById('vrReason').innerText = d.reason || '-';
         document.getElementById('vrRequested').innerText = d.requested || '-';
         document.getElementById('vrBank').innerText = d.bank ? d.bank + ', ' + d.holder + ', ' + d.acct : '-';
+        document.getElementById('vrTransferRef').innerText = d.transferRef || (isApproved ? 'Recorded by admin' : '-');
+        document.getElementById('vrTransferredDate').innerText = d.transferredDate || '-';
+        document.getElementById('vrTransferWrap').style.display = isApproved ? '' : 'none';
         document.getElementById('vrBankForm').style.display = needBank ? 'block' : 'none';
         document.getElementById('vrBankRefundId').value = d.refund;
         toggleModal('viewRefundModal', true);
@@ -34,9 +38,13 @@
             <dt>Reason</dt><dd id="vrReason"></dd>
             <dt>Requested on</dt><dd id="vrRequested"></dd>
             <dt>Paid to</dt><dd id="vrBank"></dd>
+            <span id="vrTransferWrap" style="display:none;">
+                <dt>Transfer ref</dt><dd id="vrTransferRef"></dd>
+                <dt>Transferred on</dt><dd id="vrTransferredDate"></dd>
+            </span>
         </dl>
 
-        <form action="<%= request.getContextPath() %>/refund" method="post" id="vrBankForm" class="decision-form">
+        <form action="<%= request.getContextPath() %>/Refund" method="post" id="vrBankForm" class="decision-form">
             <input type="hidden" name="action" value="updateBank">
             <input type="hidden" name="refundId" id="vrBankRefundId">
             <p><strong>Kamini cancelled this tour.</strong> Add your bank details so she can send your refund.</p>

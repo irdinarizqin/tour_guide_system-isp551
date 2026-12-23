@@ -30,8 +30,8 @@
                 </select>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('cancelBookingModal', false)">Keep Booking</button>
-                <button type="submit" class="btn btn-danger">Cancel Booking</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="toggleModal('cancelBookingModal', false)">Keep Booking</button>
+                <button type="submit" class="btn btn-danger btn-sm">Cancel Booking</button>
             </div>
         </form>
     </div>

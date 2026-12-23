@@ -93,7 +93,7 @@ public class RefundController extends HttpServlet {
         doGet(req, resp);
     }
 
-    // Customer cancels from RescheduleRefundForm. Paid bookings get a refund with bank details.
+    // Customer cancels from RescheduleRefundForm, or requests a refund after an admin cancellation.
     private void requestRefund(HttpServletRequest req) throws SQLException {
         String customerId = currentUserId(req);
         Booking b = bookingDA.findById(req.getParameter("bookingId"));
@@ -102,7 +102,9 @@ public class RefundController extends HttpServlet {
             return;
         }
         String status = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
-        String reason = req.getParameter("reason");
+        boolean cancelledByAdmin = "CANCELLED".equals(status) && "ADMIN".equalsIgnoreCase(b.getCancelledBy());
+        String reason = normalizeReason(req.getParameter("reason"),
+                cancelledByAdmin ? "Tour cancelled by admin" : "Customer requested refund");
 
         if ("PENDING".equals(status)) {
             for (Payment p : paymentDA.findByBooking(b.getBookingId())) {
@@ -115,8 +117,9 @@ public class RefundController extends HttpServlet {
             flash(req, "statusMsg", "Booking " + b.getBookingId() + " cancelled. No payment was made, so there is nothing to refund.");
             return;
         }
-        if (!"CONFIRMED".equals(status)) {
-            flash(req, "errorMsg", "Only upcoming bookings can be cancelled.");
+
+        if (!"CONFIRMED".equals(status) && !cancelledByAdmin) {
+            flash(req, "errorMsg", "Only upcoming bookings or tours cancelled by admin can request a refund.");
             return;
         }
 
@@ -127,10 +130,18 @@ public class RefundController extends HttpServlet {
             flash(req, "errorMsg", "Please fill in your bank name, account holder and account number.");
             return;
         }
-        if (refundDA.existsForBooking(b.getBookingId())) {
-            flash(req, "errorMsg", "A refund has already been requested for this booking.");
+
+        Refund existing = refundDA.findByCustomer(customerId).get(b.getBookingId());
+        if (existing != null) {
+            if (RefundDA.NEED_BANK.equalsIgnoreCase(existing.getStatus())) {
+                refundDA.updateBankDetails(existing.getRefundId(), bankName.trim(), holder.trim(), accountNo.trim());
+                flash(req, "statusMsg", "Bank details saved for " + b.getBookingId() + ". Kamini will transfer your refund within 7 days.");
+            } else {
+                flash(req, "errorMsg", "A refund has already been requested for this booking.");
+            }
             return;
         }
+
         Payment paid = paymentDA.findApprovedByBooking(b.getBookingId());
         if (paid == null) {
             flash(req, "errorMsg", "No approved payment was found for this booking.");
@@ -143,7 +154,10 @@ public class RefundController extends HttpServlet {
         r.setAccountHolder(holder.trim());
         r.setAccountNumber(accountNo.trim());
         refundDA.insertRefund(r);
-        bookingDA.cancelBooking(b.getBookingId(), "CUSTOMER", reason, null);
+
+        if (!"CANCELLED".equals(status)) {
+            bookingDA.cancelBooking(b.getBookingId(), "CUSTOMER", reason, null);
+        }
         flash(req, "statusMsg", "Refund requested for " + b.getBookingId() + ". Kamini will transfer it within 7 days.");
     }
 
@@ -181,7 +195,7 @@ public class RefundController extends HttpServlet {
         if (paid == null || refundDA.existsForBooking(bookingId)) {
             return;
         }
-        Refund r = newRefund(bookingId, paid, reason);
+        Refund r = newRefund(bookingId, paid, normalizeReason(reason, "Tour cancelled by admin"));
         r.setAdminId(adminId);
         r.setStatus(RefundDA.NEED_BANK);
         refundDA.insertRefund(r);
@@ -194,8 +208,12 @@ public class RefundController extends HttpServlet {
         r.setPaymentId(paid.getPaymentId());
         r.setAmount(amount);
         r.setPercentage(100);
-        r.setReason(reason);
+        r.setReason(normalizeReason(reason, "Tour cancelled by admin"));
         return r;
+    }
+
+    private static String normalizeReason(String reason, String fallback) {
+        return (reason == null || reason.trim().isEmpty()) ? fallback : reason.trim();
     }
 
     private String currentUserId(HttpServletRequest req) {

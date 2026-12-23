@@ -81,6 +81,23 @@
                 document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
             }
         });
+        // Ensure the modal form posts to RefundController (/RefundForm) with action=process
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('completeRefundModal');
+            if (!modal) return;
+            const form = modal.querySelector('form');
+            if (!form) return;
+            form.action = '<%= request.getContextPath() %>/RefundForm';
+            form.method = 'post';
+            let actionInput = form.querySelector('input[name="action"]');
+            if (!actionInput) {
+                actionInput = document.createElement('input');
+                actionInput.type = 'hidden';
+                actionInput.name = 'action';
+                form.appendChild(actionInput);
+            }
+            actionInput.value = 'process';
+        });
     </script>
 </head>
 <body>
@@ -126,8 +143,8 @@
             <% } %>
 
             <div class="tabs">
-                <a href="<%= request.getContextPath() %>/PaymentForm" class="tab-item active">Receipts</a>
-                <a href="<%= request.getContextPath() %>/RefundForm" class="tab-item">Refunds</a>
+                <a href="<%= request.getContextPath() %>/PaymentForm" class="tab-item">Receipts</a>
+                <a href="<%= request.getContextPath() %>/RefundForm" class="tab-item active">Refunds</a>
             </div>
 
             <div class="panel-card">

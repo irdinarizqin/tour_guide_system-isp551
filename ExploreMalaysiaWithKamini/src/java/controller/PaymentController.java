@@ -10,7 +10,25 @@ import dao.FeedbackDA;
 import dao.PaymentDA;
 import dao.ReceiptDA;
 import dao.RefundDA;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import javax.servlet.ServletException;
+import javax.servlet.annotation.MultipartConfig;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 import model.Booking;
@@ -18,14 +36,6 @@ import model.Feedback;
 import model.Payment;
 import model.Receipt;
 import model.Refund;
-import java.io.IOException;
-import java.math.BigDecimal;
-import java.sql.SQLException;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * PaymentController - handles the payment forms:
@@ -35,6 +45,11 @@ import java.util.Map;
  * Customer (/upload-receipt): PayNowForm.
  */
 @WebServlet(name = "PaymentController", urlPatterns = {"/PaymentForm", "/ReportForm", "/ManagePayments", "/UploadReceipt", "/Reports"})
+@MultipartConfig(
+    fileSizeThreshold = 1024 * 1024,      // 1 MB
+    maxFileSize = 1024 * 1024 * 5,        // 5 MB
+    maxRequestSize = 1024 * 1024 * 6      // 6 MB
+)
 public class PaymentController extends HttpServlet {
 
     private final PaymentDA paymentDA = new PaymentDA();
@@ -115,11 +130,12 @@ public class PaymentController extends HttpServlet {
     }
 
     // PayNowForm (customer)
-    private void payNow(HttpServletRequest req) throws SQLException {
+    private void payNow(HttpServletRequest req) throws SQLException, IOException, ServletException {
         HttpSession session = req.getSession(true);
         String customerId = session.getAttribute("userId") != null ? session.getAttribute("userId").toString() : "CUS001";
-        Booking b = bookingDA.findById(req.getParameter("bookingId"));
-        String filePath = req.getParameter("filePath");
+
+        String bookingId = readMultipartOrParam(req, "bookingId");
+        Booking b = bookingDA.findById(bookingId);
 
         if (b == null || !customerId.equals(b.getCustomerId())) {
             session.setAttribute("errorMsg", "Booking not found.");
@@ -135,9 +151,26 @@ public class PaymentController extends HttpServlet {
                 return;
             }
         }
-        if (filePath == null || filePath.trim().isEmpty()) {
-            session.setAttribute("errorMsg", "Please enter your receipt file name or reference.");
+
+        Part filePart = req.getPart("receiptFile");
+        if (filePart == null || filePart.getSize() == 0) {
+            session.setAttribute("errorMsg", "Please choose a receipt image or PDF from your device.");
             return;
+        }
+
+        String submittedName = extractFileName(filePart);
+        String safeName = System.currentTimeMillis() + "_" + submittedName.replaceAll("[^a-zA-Z0-9._-]", "_");
+
+        String uploadRoot = getServletContext().getRealPath("/uploads/receipts");
+        if (uploadRoot == null) {
+            uploadRoot = System.getProperty("java.io.tmpdir") + File.separator + "explore-malaysia-receipts";
+        }
+        Path targetDir = Paths.get(uploadRoot);
+        Files.createDirectories(targetDir);
+        Path targetFile = targetDir.resolve(safeName);
+
+        try (InputStream in = filePart.getInputStream()) {
+            Files.copy(in, targetFile, StandardCopyOption.REPLACE_EXISTING);
         }
 
         Payment p = new Payment();
@@ -149,10 +182,46 @@ public class PaymentController extends HttpServlet {
 
         Receipt r = new Receipt();
         r.setPaymentId(payId);
-        r.setFilePath(filePath.trim());
+        r.setFilePath("uploads/receipts/" + safeName);
         r.setUploadedDate(LocalDate.now());
         receiptDA.insertReceipt(r);
         session.setAttribute("statusMsg", "Receipt uploaded for " + b.getBookingId() + ". Kamini will check it soon.");
+    }
+
+    private String readMultipartOrParam(HttpServletRequest req, String name) throws IOException, ServletException {
+        String contentType = req.getContentType();
+        if (contentType != null && contentType.toLowerCase().startsWith("multipart/")) {
+            Part part = req.getPart(name);
+            if (part != null) {
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(part.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                }
+                return sb.toString().trim();
+            }
+        }
+        return req.getParameter(name);
+    }
+
+    private String extractFileName(Part part) {
+        String submitted = part.getSubmittedFileName();
+        if (submitted != null && !submitted.isEmpty()) {
+            return Paths.get(submitted).getFileName().toString();
+        }
+        String header = part.getHeader("content-disposition");
+        if (header != null) {
+            for (String token : header.split(";")) {
+                String trimmed = token.trim();
+                if (trimmed.startsWith("filename=")) {
+                    String val = trimmed.substring(9).replace("\"", "");
+                    return Paths.get(val).getFileName().toString();
+                }
+            }
+        }
+        return "receipt";
     }
 
     // ReportForm: bookings, approved payments, refunds and feedback

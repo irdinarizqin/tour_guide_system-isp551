@@ -9,13 +9,16 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import model.Booking;
 
 public class BookingDA {
@@ -71,8 +74,9 @@ public class BookingDA {
                 ps.setString(1, customerId);
             }
             try (ResultSet rs = ps.executeQuery()) {
+                Set<String> cols = getColumnNames(rs);
                 while (rs.next()) {
-                    list.add(mapRow(rs));
+                    list.add(mapRow(rs, cols));
                 }
             }
         }
@@ -86,7 +90,10 @@ public class BookingDA {
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, bookingId);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? mapRow(rs) : null;
+                if (!rs.next()) {
+                    return null;
+                }
+                return mapRow(rs, getColumnNames(rs));
             }
         }
     }
@@ -99,8 +106,9 @@ public class BookingDA {
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, scheduleId);
             try (ResultSet rs = ps.executeQuery()) {
+                Set<String> cols = getColumnNames(rs);
                 while (rs.next()) {
-                    list.add(mapRow(rs));
+                    list.add(mapRow(rs, cols));
                 }
             }
         }
@@ -157,7 +165,17 @@ public class BookingDA {
         }
     }
 
-    private Booking mapRow(ResultSet rs) throws SQLException {
+    private Set<String> getColumnNames(ResultSet rs) throws SQLException {
+        ResultSetMetaData meta = rs.getMetaData();
+        Set<String> cols = new HashSet<>();
+        int count = meta.getColumnCount();
+        for (int i = 1; i <= count; i++) {
+            cols.add(meta.getColumnLabel(i).toUpperCase());
+        }
+        return cols;
+    }
+
+    private Booking mapRow(ResultSet rs, Set<String> cols) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getString("BOOKING_ID"));
         b.setCustomerId(rs.getString("CUSTOMER_ID"));
@@ -177,6 +195,9 @@ public class BookingDA {
         java.sql.Date bd = rs.getDate("BOOKING_DATE");
         if (bd != null) {
             b.setBookingDate(bd.toLocalDate());
+        }
+        if (cols.contains("CANCELLED_BY")) {
+            b.setCancelledBy(rs.getString("CANCELLED_BY"));
         }
         return b;
     }

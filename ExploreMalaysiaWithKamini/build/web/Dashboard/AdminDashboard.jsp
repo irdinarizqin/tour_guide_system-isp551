@@ -124,19 +124,19 @@
             <% if (receiptsToCheck > 0) { %>
                 <div class="alert-banner alert-red">
                     <span><strong>Action required:</strong> <%= receiptsToCheck %> payment receipt(s) waiting for your check.</span>
-                    <a href="<%= request.getContextPath() %>/manage-payments" style="font-weight: 600;">Check receipts</a>
+                    <a href="<%= request.getContextPath() %>/PaymentForm" style="font-weight: 600;">Check receipts</a>
                 </div>
             <% } %>
             <% if (refundsToTransfer > 0) { %>
                 <div class="alert-banner alert-yellow">
                     <span><strong>Refunds to transfer:</strong> <%= refundsToTransfer %> refund(s) have bank details and are ready to pay out.</span>
-                    <a href="<%= request.getContextPath() %>/manage-refunds" style="font-weight: 600;">View refunds</a>
+                    <a href="<%= request.getContextPath() %>/RefundForm" style="font-weight: 600;">View refunds</a>
                 </div>
             <% } %>
             <% if (awaitingPayment > 0) { %>
                 <div class="alert-banner alert-yellow">
                     <span><strong>Awaiting customer payment:</strong> <%= awaitingPayment %> booking(s) have no receipt uploaded yet.</span>
-                    <a href="<%= request.getContextPath() %>/manage-bookings" style="font-weight: 600;">View bookings</a>
+                    <a href="<%= request.getContextPath() %>/ABookingForm" style="font-weight: 600;">View bookings</a>
                 </div>
             <% } %>
 
@@ -150,7 +150,7 @@
             <div class="panel-card">
                 <div class="panel-head">
                     <h3>Recent Bookings</h3>
-                    <a href="<%= request.getContextPath() %>/manage-bookings" class="btn btn-secondary btn-sm">View all</a>
+                    <a href="<%= request.getContextPath() %>/ABookingForm" class="btn btn-secondary btn-sm">View all</a>
                 </div>
                 <table>
                     <thead>

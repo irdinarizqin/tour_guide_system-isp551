@@ -136,6 +136,34 @@ public class RefundDA {
         r.setAccountNumber(rs.getString("ACCOUNT_NUMBER"));
         java.sql.Date rd = rs.getDate("REQUESTED_DATE");
         if (rd != null) r.setRequestedDate(rd.toLocalDate());
+        Set<String> cols = getColumnNames(rs);
+        if (cols.contains("TRANSFER_REFERENCE")) {
+            try {
+                r.setTransferReference(rs.getString("TRANSFER_REFERENCE"));
+            } catch (Exception ignored) {
+                // Keep compatibility if model.Refund doesn't have setTransferReference yet
+            }
+        }
+        if (cols.contains("TRANSFERRED_DATE")) {
+            java.sql.Date td = rs.getDate("TRANSFERRED_DATE");
+            if (td != null) {
+                try {
+                    r.setTransferredDate(td.toLocalDate());
+                } catch (Exception ignored) {
+                    // Keep compatibility if model.Refund doesn't have setTransferredDate yet
+                }
+            }
+        }
         return r;
+    }
+
+    private Set<String> getColumnNames(ResultSet rs) throws SQLException {
+        ResultSetMetaData meta = rs.getMetaData();
+        Set<String> cols = new HashSet<>();
+        int count = meta.getColumnCount();
+        for (int i = 1; i <= count; i++) {
+            cols.add(meta.getColumnLabel(i).toUpperCase());
+        }
+        return cols;
     }
 }

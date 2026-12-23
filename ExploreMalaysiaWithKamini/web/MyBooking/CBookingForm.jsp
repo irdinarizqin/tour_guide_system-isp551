@@ -71,14 +71,32 @@
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
+        function toggleActionMenu(e, btn) {
+            e.stopPropagation();
+            const menu = btn.nextElementSibling;
+            const isOpen = menu.classList.contains('open');
+            closeAllActionMenus();
+            if (!isOpen) {
+                menu.classList.add('open');
+            }
+        }
+        function closeAllActionMenus() {
+            document.querySelectorAll('.action-menu-dropdown.open').forEach(function (m) {
+                m.classList.remove('open');
+            });
+        }
         // Close a modal by clicking the dark background or pressing Esc
         document.addEventListener('click', function (e) {
+            if (!e.target.closest('.action-menu-wrap')) {
+                closeAllActionMenus();
+            }
             if (e.target.classList && e.target.classList.contains('modal-overlay')) {
                 e.target.style.display = 'none';
             }
         });
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
+                closeAllActionMenus();
                 document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
             }
         });
@@ -147,8 +165,7 @@
 
             <div class="tabs">
                 <span class="tab-item active" onclick="showTab('all', this)">All (<%= bookings != null ? bookings.size() : 0 %>)</span>
-                <span class="tab-item" onclick="showTab('upcoming', this)">Upcoming (<%= upcoming %>)</span>
-                <span class="tab-item" onclick="showTab('completed', this)">Completed (<%= completed %>)</span>
+                <span class="tab-item" onclick="showTab('upcoming', this)">Confirmed (<%= upcoming %>)</span>
                 <span class="tab-item" onclick="showTab('closed', this)">Cancelled (<%= closed %>)</span>
             </div>
 
@@ -161,18 +178,26 @@
                         Refund refund = refundMap != null ? refundMap.get(b.getBookingId()) : null;
                         BigDecimal amt = b.getTotalPrice() != null ? b.getTotalPrice() : BigDecimal.ZERO;
                         boolean upcomingTrip = "PENDING".equals(st) || "CONFIRMED".equals(st);
+                        boolean cancelledByAdmin = "CANCELLED".equals(st) && "ADMIN".equalsIgnoreCase(b.getCancelledBy());
+                        boolean canCancelPending = "PENDING".equals(st) && !"TO CHECK".equals(pay);
+                        boolean isPaid = "CONFIRMED".equalsIgnoreCase(pay) || "APPROVED".equalsIgnoreCase(pay);
+                        boolean hasNeedBankRefund = refund != null && "NEED BANK".equalsIgnoreCase(refund.getStatus());
+                        boolean showChooseDateOrRefund = cancelledByAdmin && (refund == null || hasNeedBankRefund);
             %>
                 <div class="panel-card booking-card" data-tab="<%= tab %>">
                     <div class="booking-main">
                         <div class="tour-img-box booking-thumb">Tour</div>
                         <div>
                             <span class="badge <%= badge(st) %>"><%= label(st) %></span>
+                            <% if (showChooseDateOrRefund) { %>
+                                <span class="badge badge-pending">Action required</span>
+                            <% } %>
                             <% if ("PENDING".equals(st) && "TO CHECK".equals(pay)) { %>
                                 <span class="badge badge-neutral">Receipt being checked</span>
                             <% } else if ("PENDING".equals(st) && "NOT ACCEPTED".equals(pay)) { %>
                                 <span class="badge badge-cancelled">Receipt rejected, please upload again</span>
                             <% } %>
-                            <% if (refund != null && "NEED BANK".equalsIgnoreCase(refund.getStatus())) { %>
+                            <% if (hasNeedBankRefund) { %>
                                 <span class="badge badge-pending">Refund needs your bank details</span>
                             <% } %>
                             <h3 style="margin:6px 0 4px;"><%= h(b.getPackageName()) %></h3>
@@ -187,44 +212,55 @@
                     <div class="booking-actions">
                         <button type="button" class="btn btn-secondary btn-sm"
                                 data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                data-schedule="<%= h(b.getScheduleId()) %>"
                                 data-date="<%= h(b.getTourDate()) %>" data-pax="<%= b.getNumberOfParticipants() %>"
-                                data-amount="<%= money(amt) %>" data-status="<%= label(st) %>"
+                                data-amount="<%= money(amt) %>" data-status="<%= label(st) %>" data-raw-status="<%= h(st) %>"
                                 data-hotel="<%= h(b.getHotelName()) %>" data-pickup="<%= h(b.getPickupDetails()) %>"
                                 data-req="<%= h(b.getSpecialRequests()) %>" data-booked="<%= h(b.getBookingDate()) %>"
-                                onclick="openCViewBooking(this)">View</button>
-                        <% if (upcomingTrip) { %>
-                            <button type="button" class="btn btn-secondary btn-sm"
-                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
-                                    data-pax="<%= b.getNumberOfParticipants() %>" data-status="<%= h(st) %>"
-                                    data-hotel="<%= h(b.getHotelName()) %>" data-pickup="<%= h(b.getPickupDetails()) %>"
-                                    data-req="<%= h(b.getSpecialRequests()) %>"
-                                    onclick="openCUpdateBooking(this)">Update</button>
-                            <button type="button" class="btn btn-secondary btn-sm"
+                                data-editable="<%= upcomingTrip ? "true" : "false" %>"
+                                onclick="openCViewBooking(this)">View Details</button>
+
+                        <% if (showChooseDateOrRefund) { %>
+                            <button type="button" class="btn btn-primary btn-sm"
                                     data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
                                     data-schedule="<%= h(b.getScheduleId()) %>" data-pax="<%= b.getNumberOfParticipants() %>"
-                                    data-amount="<%= money(amt) %>" data-status="<%= h(st) %>"
-                                    onclick="openRescheduleRefund(this)"><%= "CONFIRMED".equals(st) ? "New Date / Refund" : "New Date" %></button>
+                                    data-amount="<%= money(amt) %>" data-paid="<%= isPaid ? "true" : "false" %>"
+                                    data-reason=""
+                                    onclick="openRescheduleRefund(this)">Choose Date or Refund</button>
                         <% } %>
-                        <% if ("PENDING".equals(st) && !"TO CHECK".equals(pay)) { %>
-                            <button type="button" class="btn btn-danger btn-sm"
-                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
-                                    onclick="openCancelBooking(this)">Cancel</button>
+
+                        <% if (canCancelPending) { %>
                             <button type="button" class="btn btn-primary btn-sm"
                                     data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>" data-amount="<%= money(amt) %>"
                                     onclick="openPayNow(this)">Pay Now</button>
                         <% } %>
+
                         <% if ("COMPLETED".equals(st)) { %>
                             <a href="<%= request.getContextPath() %>/reviews" class="btn btn-primary btn-sm">Write a Review</a>
                         <% } %>
-                        <% if (refund != null) { %>
-                            <button type="button" class="btn <%= "NEED BANK".equalsIgnoreCase(refund.getStatus()) ? "btn-primary" : "btn-secondary" %> btn-sm"
-                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
-                                    data-refund="<%= h(refund.getRefundId()) %>" data-amount="<%= money(refund.getAmount()) %>"
-                                    data-status="<%= h(refund.getStatus() != null ? refund.getStatus().toUpperCase() : "") %>"
-                                    data-reason="<%= h(refund.getReason()) %>" data-requested="<%= h(refund.getRequestedDate()) %>"
-                                    data-bank="<%= h(refund.getBankName()) %>" data-holder="<%= h(refund.getAccountHolder()) %>"
-                                    data-acct="<%= h(refund.getAccountNumber()) %>"
-                                    onclick="openRefundReceipt(this)">View Refund</button>
+
+                        <% if (canCancelPending || refund != null) { %>
+                            <div class="action-menu-wrap">
+                                <button type="button" class="btn btn-secondary btn-sm action-menu-btn"
+                                        aria-label="More booking actions" onclick="toggleActionMenu(event, this)">&#8942;</button>
+                                <div class="action-menu-dropdown">
+                                    <% if (canCancelPending) { %>
+                                        <button type="button" class="action-menu-item"
+                                                data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                                onclick="closeAllActionMenus(); openCancelBooking(this);">Cancel Booking</button>
+                                    <% } %>
+                                    <% if (refund != null) { %>
+                                        <button type="button" class="action-menu-item"
+                                                data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                                data-refund="<%= h(refund.getRefundId()) %>" data-amount="<%= money(refund.getAmount()) %>"
+                                                data-status="<%= h(refund.getStatus() != null ? refund.getStatus().toUpperCase() : "") %>"
+                                                data-reason="<%= h(refund.getReason()) %>" data-requested="<%= h(refund.getRequestedDate()) %>"
+                                                data-bank="<%= h(refund.getBankName()) %>" data-holder="<%= h(refund.getAccountHolder()) %>"
+                                                data-acct="<%= h(refund.getAccountNumber()) %>"
+                                                onclick="closeAllActionMenus(); openRefundReceipt(this);">View Refund Receipt</button>
+                                    <% } %>
+                                </div>
+                            </div>
                         <% } %>
                     </div>
                 </div>
@@ -235,7 +271,7 @@
                 <div class="panel-card empty-state">
                     <h3>No bookings yet</h3>
                     <p class="muted">When you book a tour, it will show up here.</p>
-                    <a href="<%= request.getContextPath() %>/browse-tours" class="btn btn-primary" style="margin-top:12px;">Browse Tours</a>
+                    <a href="<%= request.getContextPath() %>/BrowseToursForm" class="btn btn-primary" style="margin-top:12px;">Browse Tours</a>
                 </div>
             <%
                 }

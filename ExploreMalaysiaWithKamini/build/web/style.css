@@ -2,10 +2,10 @@
     Explore Malaysia with Kamini - Stylesheet
     Author     : irdin
 
-    1. Base                    5. Login / Sign up
-    2. Buttons              6. Dashboard layout
-    3. Forms                7. Dashboard components
-    4. Landing page         8. Responsive & print
+1. Base                    5. Login / Sign up
+2. Buttons              6. Dashboard layout
+3. Forms                7. Dashboard components
+4. Landing page         8. Responsive & print
 */
 
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
@@ -1155,6 +1155,162 @@ td .tour-img-box,
     border-color: #cfe8db;
 }
 
+/* Booking modal & integrated calendar picker */
+.booking-modal-card {
+    max-width: 540px;
+    width: 100%;
+    position: relative;
+    overflow: visible;
+    max-height: none;
+}
+
+.booking-modal-card input,
+.booking-modal-card textarea,
+.booking-modal-card button {
+    font-family: inherit;
+}
+
+.booking-subtitle {
+    margin: 2px 0 14px;
+    font-size: 13px;
+    color: #64746e;
+}
+
+.date-picker-wrap {
+    position: relative;
+}
+
+.date-picker-trigger {
+    width: 100%;
+    text-align: left;
+    background-color: #fbfefc;
+    border: 1px solid #cfe8db;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 14px;
+    color: #1d2b26;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.date-picker-trigger:hover {
+    border-color: #157a55;
+    background-color: #ffffff;
+}
+
+.date-picker-trigger.placeholder {
+    color: #a3b1ab;
+}
+
+.calendar-popover {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 2000;
+    border: 1px solid #dfe8e4;
+    border-radius: 12px;
+    background-color: #ffffff;
+    padding: 14px;
+    box-shadow: 0 12px 28px rgba(10, 30, 25, 0.16);
+}
+
+.calendar-popover.open {
+    display: block;
+}
+
+.cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    text-align: center;
+}
+
+.cal-dow {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64746e;
+    padding: 4px 0;
+}
+
+.cal-day {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 7px 0;
+    font-size: 13px;
+    background-color: transparent;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.cal-day.available {
+    background-color: #effaf4;
+    border-color: #3cbf8a;
+    color: #0f5e41;
+    font-weight: 600;
+}
+
+.cal-day.available:hover {
+    background-color: #e1f4ea;
+}
+
+.cal-day.selected {
+    background-color: #157a55;
+    color: #ffffff;
+    border-color: #157a55;
+}
+
+.cal-day.disabled {
+    color: #a3b1ab;
+    background-color: #f2f5f4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+}
+
+.cal-legend {
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    color: #64746e;
+    margin-top: 10px;
+}
+
+.cal-legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+}
+
+.total-summary-box {
+    background-color: #effaf4;
+    border: 1px solid #cfe8db;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.total-summary-box strong {
+    font-size: 20px;
+    color: #134e3a;
+}
 
 /* ==================== 7b. Page helpers ==================== */
 .muted {
@@ -1363,6 +1519,119 @@ td .tour-img-box,
     letter-spacing: 2px;
 }
 
+.booking-card {
+    overflow: visible;
+}
+.action-menu-wrap {
+    position: relative;
+    display: inline-block;
+}
+.action-menu-btn {
+    min-width: 32px;
+    padding: 5px 8px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.action-menu-dropdown {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    min-width: 165px;
+    background: #ffffff;
+    border: 1px solid #dfe8e4;
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(10, 30, 25, 0.14);
+    padding: 6px;
+    z-index: 50;
+}
+.action-menu-dropdown.open {
+    display: block;
+}
+.action-menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: #b42318;
+    cursor: pointer;
+}
+.action-menu-item:hover {
+    background: #fdecec;
+}
+
+.bank-transfer-box {
+    background-color: #f7fbf9;
+    border: 1px solid #dfe8e4;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+}
+.bank-transfer-title {
+    font-weight: 600;
+    color: #134e3a;
+    margin-bottom: 8px;
+}
+.bank-transfer-row {
+    margin-bottom: 6px;
+}
+.bank-transfer-row:last-child {
+    margin-bottom: 0;
+}
+.bank-transfer-label {
+    display: block;
+    font-size: 11px;
+    color: #64746e;
+    line-height: 1.2;
+}
+.bank-transfer-value {
+    font-weight: 500;
+    color: #1d2b26;
+}
+
+.rr-notice {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+.rr-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+}
+.rr-panel {
+    border: 1px solid #dfe8e4;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: #fafcfb;
+}
+.rr-cal-popover {
+    display: none;
+    margin-top: 8px;
+    border: 1px solid #dfe8e4;
+    border-radius: 10px;
+    padding: 10px;
+    background: #ffffff;
+}
+.rr-cal-popover.open {
+    display: block;
+}
 
 /* Manage Schedule (UCD150) */
 .toolbar {

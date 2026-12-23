@@ -126,7 +126,7 @@
             <% if (pendingPaymentCount > 0) { %>
                 <div class="alert-banner alert-yellow">
                     <span><strong>Payment reminder:</strong> <%= pendingPaymentCount %> booking(s) still need a payment receipt.</span>
-                    <a href="<%= request.getContextPath() %>/my-bookings" style="font-weight: 600;">Go to My Bookings</a>
+                    <a href="<%= request.getContextPath() %>/CBookingForm" style="font-weight: 600;">Go to My Bookings</a>
                 </div>
             <% } %>
 
@@ -145,14 +145,14 @@
                 </div>
                 <div class="stat-card">
                     <div class="stat-label" style="margin-bottom:8px;">Plan your next trip</div>
-                    <a href="<%= request.getContextPath() %>/browse-tours" class="btn btn-primary btn-sm btn-block">Browse Tours</a>
+                    <a href="<%= request.getContextPath() %>/BrowseToursForm" class="btn btn-primary btn-sm btn-block">Browse Tours</a>
                 </div>
             </div>
 
             <div class="panel-card">
                 <div class="panel-head">
                     <h3>My Recent Bookings</h3>
-                    <a href="<%= request.getContextPath() %>/my-bookings" class="btn btn-secondary btn-sm">View All</a>
+                    <a href="<%= request.getContextPath() %>/CBookingForm" class="btn btn-secondary btn-sm">View All</a>
                 </div>
                 <table>
                     <thead>
@@ -178,7 +178,7 @@
                             }
                         } else {
                     %>
-                        <tr><td colspan="6" class="empty-cell">You haven't booked a tour yet. <a href="<%= request.getContextPath() %>/browse-tours">Browse tours</a></td></tr>
+                        <tr><td colspan="6" class="empty-cell">You haven't booked a tour yet. <a href="<%= request.getContextPath() %>/BrowseToursForm">Browse tours</a></td></tr>
                     <%
                         }
                     %>
@@ -189,7 +189,7 @@
             <div class="panel-card">
                 <div class="panel-head">
                     <h3>Recommended Tours</h3>
-                    <a href="<%= request.getContextPath() %>/browse-tours" class="btn btn-primary btn-sm">Explore All Tours</a>
+                    <a href="<%= request.getContextPath() %>/BrowseToursForm" class="btn btn-primary btn-sm">Explore All Tours</a>
                 </div>
                 <div class="tours-grid">
                 <%
@@ -210,7 +210,7 @@
                         </div>
                         <div class="tour-footer">
                             <div><span class="muted small">From</span><br><strong>RM<%= money(p.getPrice()) %>/pax</strong></div>
-                            <a href="<%= request.getContextPath() %>/browse-tours?search=<%= java.net.URLEncoder.encode(p.getTourName() != null ? p.getTourName() : "", "UTF-8") %>" class="btn btn-primary btn-sm">Book Now</a>
+                            <a href="<%= request.getContextPath() %>/BrowseToursForm?search=<%= java.net.URLEncoder.encode(p.getTourName() != null ? p.getTourName() : "", "UTF-8") %>" class="btn btn-primary btn-sm">Book Now</a>
                         </div>
                     </div>
                 <%

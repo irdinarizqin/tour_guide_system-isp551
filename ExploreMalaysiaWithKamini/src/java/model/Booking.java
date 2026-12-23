@@ -88,4 +88,8 @@ public class Booking {
     
     public LocalDate getCancelledDate() { return cancelledDate; }
     public void setCancelledDate(LocalDate cancelledDate) { this.cancelledDate = cancelledDate; }
+
+    public void setCancelReason(String string) {
+        throw new UnsupportedOperationException("Not supported yet."); //To change body of generated methods, choose Tools | Templates.
+    }
 }
