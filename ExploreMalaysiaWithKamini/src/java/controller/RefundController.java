@@ -84,6 +84,11 @@ public class RefundController extends HttpServlet {
                     req.setAttribute("errorMsg", "Enter the bank transaction reference.");
                 } else {
                     refundDA.completeRefund(refundId, transferRef.trim());
+                    try {
+                        bookingDA.updateStatus(r.getBookingId(), "REFUNDED");
+                    } catch (SQLException ignored) {
+                        // Keep refund marked as transferred if BOOKING.STATUS has a strict CHECK constraint
+                    }
                     req.setAttribute("statusMsg", "Refund " + refundId + " marked as transferred.");
                 }
             }

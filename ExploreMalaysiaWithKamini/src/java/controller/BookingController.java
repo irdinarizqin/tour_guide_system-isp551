@@ -24,6 +24,7 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 import model.Booking;
 import model.Payment;
+import model.Refund;
 import model.Schedule;
 import model.TourPackage;
 
@@ -117,6 +118,8 @@ public class BookingController extends HttpServlet {
         try {
             if ("/BookTour".equals(path)) {
                 createBooking(req);
+            } else if ("reschedule".equals(action)) {
+                rescheduleBooking(req);
             } else if ("updateDetails".equals(action)) {
                 updateDetails(req);
             } else if ("cancel".equals(action)) {
@@ -128,6 +131,56 @@ public class BookingController extends HttpServlet {
             flash(req, "errorMsg", "Booking failed: " + e.getMessage());
         }
         resp.sendRedirect(req.getContextPath() + "/MyBookings");
+    }
+
+    // RescheduleRefundForm: move a cancelled booking to a new schedule and restore its status
+    private void rescheduleBooking(HttpServletRequest req) throws SQLException {
+        String customerId = currentUserId(req);
+        Booking b = bookingDA.findById(req.getParameter("bookingId"));
+        if (b == null || !customerId.equals(b.getCustomerId())) {
+            flash(req, "errorMsg", "Booking not found.");
+            return;
+        }
+
+        Refund existingRefund = refundDA.findByCustomer(customerId).get(b.getBookingId());
+        if (existingRefund != null && !RefundDA.NEED_BANK.equalsIgnoreCase(existingRefund.getStatus())) {
+            flash(req, "errorMsg", "This booking already has an active or completed refund and cannot be rescheduled.");
+            return;
+        }
+
+        String newScheduleId = req.getParameter("newScheduleId");
+        Schedule target = scheduleDA.findById(newScheduleId);
+        if (target == null || !"ACTIVE".equalsIgnoreCase(target.getStatus())) {
+            flash(req, "errorMsg", "Selected tour date is no longer available.");
+            return;
+        }
+        if (target.getPackageName() != null && b.getPackageName() != null
+                && !target.getPackageName().equals(b.getPackageName())) {
+            flash(req, "errorMsg", "Selected schedule does not match this tour package.");
+            return;
+        }
+        if (!ScheduleDA.isAvailable(target, b.getNumberOfParticipants())) {
+            flash(req, "errorMsg", "Not enough seats left on " + target.getTourDate() + " for " + b.getNumberOfParticipants() + " people.");
+            return;
+        }
+
+        boolean hasApprovedPayment = false;
+        for (Payment p : paymentDA.findByBooking(b.getBookingId())) {
+            if ("APPROVED".equalsIgnoreCase(p.getStatus())) {
+                hasApprovedPayment = true;
+                break;
+            }
+        }
+
+        bookingDA.updateSchedule(b.getBookingId(), newScheduleId);
+        String restoredStatus = hasApprovedPayment ? "CONFIRMED" : "PENDING";
+        bookingDA.updateStatus(b.getBookingId(), restoredStatus);
+
+        if (hasApprovedPayment) {
+            flash(req, "statusMsg", "Booking " + b.getBookingId() + " moved to " + target.getTourDate() + " and confirmed.");
+        } else {
+            flash(req, "statusMsg", "Booking " + b.getBookingId() + " moved to " + target.getTourDate() + ". Please upload your payment receipt to complete payment.");
+        }
     }
 
     // AddBookingForm + CheckDateAvailabilityForm

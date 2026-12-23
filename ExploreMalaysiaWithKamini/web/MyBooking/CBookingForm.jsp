@@ -36,7 +36,7 @@
 
     private String badge(String status) {
         String s = status == null ? "" : status.toUpperCase();
-        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED") || s.equals("REFUNDED")) return "badge-confirmed";
         if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
         return "badge-pending";
     }
@@ -155,7 +155,10 @@
                 int upcoming = 0, completed = 0, closed = 0;
                 if (bookings != null) {
                     for (Booking b : bookings) {
-                        String st = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
+                        Refund r = refundMap != null ? refundMap.get(b.getBookingId()) : null;
+                        String rawSt = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
+                        String st = ("REFUNDED".equals(rawSt) || (r != null && "APPROVED".equalsIgnoreCase(r.getStatus())))
+                                ? "REFUNDED" : rawSt;
                         if ("PENDING".equals(st) || "CONFIRMED".equals(st)) upcoming++;
                         else if ("COMPLETED".equals(st)) completed++;
                         else closed++;
@@ -172,17 +175,20 @@
             <%
                 if (bookings != null && !bookings.isEmpty()) {
                     for (Booking b : bookings) {
-                        String st = b.getStatus() != null ? b.getStatus().toUpperCase() : "PENDING";
+                        String rawSt = b.getStatus() != null ? b.getStatus().toUpperCase() : "PENDING";
+                        Refund refund = refundMap != null ? refundMap.get(b.getBookingId()) : null;
+                        boolean isRefunded = "REFUNDED".equals(rawSt)
+                                || (refund != null && "APPROVED".equalsIgnoreCase(refund.getStatus()));
+                        String st = isRefunded ? "REFUNDED" : rawSt;
                         String tab = ("PENDING".equals(st) || "CONFIRMED".equals(st)) ? "upcoming" : ("COMPLETED".equals(st) ? "completed" : "closed");
                         String pay = paymentState != null ? paymentState.get(b.getBookingId()) : null;
-                        Refund refund = refundMap != null ? refundMap.get(b.getBookingId()) : null;
                         BigDecimal amt = b.getTotalPrice() != null ? b.getTotalPrice() : BigDecimal.ZERO;
                         boolean upcomingTrip = "PENDING".equals(st) || "CONFIRMED".equals(st);
-                        boolean cancelledByAdmin = "CANCELLED".equals(st) && "ADMIN".equalsIgnoreCase(b.getCancelledBy());
+                        boolean cancelledByAdmin = "CANCELLED".equals(rawSt) && "ADMIN".equalsIgnoreCase(b.getCancelledBy());
                         boolean canCancelPending = "PENDING".equals(st) && !"TO CHECK".equals(pay);
                         boolean isPaid = "CONFIRMED".equalsIgnoreCase(pay) || "APPROVED".equalsIgnoreCase(pay);
                         boolean hasNeedBankRefund = refund != null && "NEED BANK".equalsIgnoreCase(refund.getStatus());
-                        boolean showChooseDateOrRefund = cancelledByAdmin && (refund == null || hasNeedBankRefund);
+                        boolean showChooseDateOrRefund = cancelledByAdmin && !isRefunded && (refund == null || hasNeedBankRefund);
             %>
                 <div class="panel-card booking-card" data-tab="<%= tab %>">
                     <div class="booking-main">

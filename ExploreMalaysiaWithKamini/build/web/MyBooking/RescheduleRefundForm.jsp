@@ -61,6 +61,7 @@
     let rrSelectedScheduleId = '';
     let rrCalYear = 2026;
     let rrCalMonth = 11;
+    let rrSubmitting = false;
 
     function openRescheduleRefund(btn) {
         const d = btn.dataset;
@@ -70,6 +71,7 @@
         rrCurrentScheduleId = d.schedule || '';
         rrPax = Math.max(1, parseInt(d.pax || '1', 10));
         rrSelectedScheduleId = '';
+        rrSubmitting = false;
 
         document.getElementById('rrTitle').innerText = 'Choose a New Date or Refund';
         document.getElementById('rrMeta').innerText = d.pkg + ' - ' + d.id + ' (' + rrPax + ' people)';
@@ -78,10 +80,14 @@
             : 'Kamini cancelled your tour date. Move to another available date or request a full refund below.';
 
         document.getElementById('rrBookingId').value = d.id;
+        document.getElementById('rrRestoreStatus').value = paid ? 'CONFIRMED' : 'PENDING';
         document.getElementById('rrRefundBookingId').value = d.id;
         document.getElementById('rrNewScheduleId').value = '';
         document.getElementById('rrDateLabel').innerText = 'Click to pick an available date...';
-        document.getElementById('rrDateSubmit').disabled = true;
+
+        const dateSubmit = document.getElementById('rrDateSubmit');
+        dateSubmit.disabled = true;
+        dateSubmit.innerText = 'Confirm New Date';
         document.getElementById('rrCalPopover').classList.remove('open');
 
         document.getElementById('rrAmount').innerText = 'RM' + d.amount;
@@ -186,11 +192,22 @@
     }
 
     function validateRrDateSubmit() {
+        if (rrSubmitting) {
+            return false;
+        }
+        if (!document.getElementById('rrBookingId').value) {
+            alert('Missing booking reference. Please close and reopen the modal.');
+            return false;
+        }
         if (!document.getElementById('rrNewScheduleId').value) {
             alert('Please pick an available date from the calendar.');
             document.getElementById('rrCalPopover').classList.add('open');
             return false;
         }
+        rrSubmitting = true;
+        const btn = document.getElementById('rrDateSubmit');
+        btn.disabled = true;
+        btn.innerText = 'Updating Date...';
         return true;
     }
 </script>
@@ -210,6 +227,7 @@
             <input type="hidden" name="action" value="reschedule">
             <input type="hidden" name="bookingId" id="rrBookingId">
             <input type="hidden" name="newScheduleId" id="rrNewScheduleId">
+            <input type="hidden" name="restoreStatus" id="rrRestoreStatus" value="PENDING">
 
             <div class="form-group" style="margin-bottom:8px;">
                 <button type="button" class="date-picker-trigger" onclick="toggleRrCalendar()"
