@@ -11,47 +11,41 @@ import java.sql.*;
 public class AdminDA {
 
     public Admin findByEmail(String email) throws SQLException {
-        if (email == null || email.trim().isEmpty()) {
-            return null;
-        }
-        String normalizedEmail = email.trim().toLowerCase();
-
         String sql = "SELECT * FROM ADMIN WHERE LOWER(EMAIL) = LOWER(?)";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, normalizedEmail);
+            ps.setString(1, email.trim().toLowerCase());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new Admin(
-                        rs.getString("ACCOUNT_ID"),
-                        rs.getString("NAME"),
-                        rs.getString("EMAIL"),
-                        rs.getString("PHONE"),
-                        rs.getString("PASSWORD")
-                    );
+                    return mapAdmin(rs);
                 }
             }
         }
         return null;
     }
 
-    public Admin findById(String accountId) throws SQLException {
-        if (accountId == null || accountId.trim().isEmpty()) {
+    /** ResetPasswordForm: saves a new password for the admin with this email. */
+    public boolean updatePassword(String email, String newPassword) throws SQLException {
+        String sql = "UPDATE ADMIN SET PASSWORD = ? WHERE LOWER(EMAIL) = LOWER(?)";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, newPassword);
+            ps.setString(2, email.trim().toLowerCase());
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    public Admin findById(String userId) throws SQLException {
+        if (userId == null || userId.trim().isEmpty()) {
             return null;
         }
         String sql = "SELECT * FROM ADMIN WHERE ACCOUNT_ID = ?";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accountId.trim());
+            ps.setString(1, userId.trim());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new Admin(
-                        rs.getString("ACCOUNT_ID"),
-                        rs.getString("NAME"),
-                        rs.getString("EMAIL"),
-                        rs.getString("PHONE"),
-                        rs.getString("PASSWORD")
-                    );
+                    return mapAdmin(rs);
                 }
             }
         }
@@ -59,6 +53,9 @@ public class AdminDA {
     }
 
     public boolean updateAdmin(Admin admin, boolean updatePassword) throws SQLException {
+        if (admin == null || admin.getAccountId() == null || admin.getAccountId().trim().isEmpty()) {
+            return false;
+        }
         String sql = updatePassword
             ? "UPDATE ADMIN SET NAME = ?, EMAIL = ?, PHONE = ?, PASSWORD = ? WHERE ACCOUNT_ID = ?"
             : "UPDATE ADMIN SET NAME = ?, EMAIL = ?, PHONE = ? WHERE ACCOUNT_ID = ?";
@@ -69,31 +66,33 @@ public class AdminDA {
             ps.setString(3, admin.getPhone());
             if (updatePassword) {
                 ps.setString(4, admin.getPassword());
-                ps.setString(5, admin.getAccountId());
+                ps.setString(5, admin.getAccountId().trim());
             } else {
-                ps.setString(4, admin.getAccountId());
+                ps.setString(4, admin.getAccountId().trim());
             }
             return ps.executeUpdate() > 0;
         }
     }
 
-    public boolean deleteAdmin(String accountId) throws SQLException {
+    public boolean deleteAdmin(String userId) throws SQLException {
+        if (userId == null || userId.trim().isEmpty()) {
+            return false;
+        }
         String sql = "DELETE FROM ADMIN WHERE ACCOUNT_ID = ?";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, accountId);
+            ps.setString(1, userId.trim());
             return ps.executeUpdate() > 0;
         }
     }
 
-    public Admin authenticate(String email, String password) throws SQLException {
-        if (email == null || password == null) {
-            return null;
-        }
-        Admin admin = findByEmail(email);
-        if (admin != null && password.equals(admin.getPassword())) {
-            return admin;
-        }
-        return null;
+    private Admin mapAdmin(ResultSet rs) throws SQLException {
+        return new Admin(
+            rs.getString("ACCOUNT_ID"),
+            rs.getString("NAME"),
+            rs.getString("EMAIL"),
+            rs.getString("PHONE"),
+            rs.getString("PASSWORD")
+        );
     }
 }

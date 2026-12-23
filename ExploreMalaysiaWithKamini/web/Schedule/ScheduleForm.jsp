@@ -5,20 +5,50 @@
 --%>
 
 <%@page import="model.Schedule"%>
-<%@page import="model.TourPackage"%>
 <%@page import="java.util.List"%>
+<%@page import="java.util.Locale"%>
+<%@page import="java.time.format.DateTimeFormatter"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
-    private String escJs(String val) {
-        if (val == null) return "";
-        return val
-            .replace("\\", "\\\\")
-            .replace("'", "\\'")
-            .replace("\r\n", "\\n")
-            .replace("\n", "\\n")
-            .replace("\r", "\\n");
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
     }
 
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
     private String escHtml(String val) {
         if (val == null) return "";
         return val
@@ -29,36 +59,35 @@
             .replace("'", "&#39;");
     }
 %>
+<%
+    DateTimeFormatter longDate = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
+    // After a failed save, the controller tells the page which form to reopen
+    String openForm = request.getAttribute("openForm") != null ? request.getAttribute("openForm").toString() : "";
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Schedule - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
-        function showFormBox(boxId) {
-            document.getElementById('addSchedBox').style.display = 'none';
-            document.getElementById('editSchedBox').style.display = 'none';
-            document.getElementById('cancelSchedBox').style.display = 'none';
-            if (boxId) document.getElementById(boxId).style.display = 'block';
-        }
-        function openEditSched(id, pkgName, dateStr) {
-            document.getElementById('editSchedId').value = id;
-            document.getElementById('editPkgName').value = pkgName;
-            document.getElementById('editTourDate').value = dateStr;
-            showFormBox('editSchedBox');
-        }
-        function openCancelSched(id, label) {
-            document.getElementById('cancelSchedId').value = id;
-            document.getElementById('cancelSchedLabel').innerText = label;
-            showFormBox('cancelSchedBox');
-        }
-        function filterSchedules() {
-            const val = document.getElementById('pkgFilter').value;
-            document.querySelectorAll('.sched-row').forEach(row => {
-                row.style.display = (!val || row.dataset.pkg === val) ? '' : 'none';
+        // Only one schedule form is shown at a time, above the table
+        function showSchedulePanel(id) {
+            ['addSchedulePanel', 'updateSchedulePanel', 'cancelSchedulePanel'].forEach(function (p) {
+                document.getElementById(p).style.display = 'none';
             });
+            if (id) {
+                const panel = document.getElementById(id);
+                panel.style.display = 'block';
+                panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+            }
         }
+        window.addEventListener('DOMContentLoaded', function () {
+            const open = '<%= h(openForm) %>';
+            if (open === 'add') showSchedulePanel('addSchedulePanel');
+            if (open === 'edit') showSchedulePanel('updateSchedulePanel');
+        });
     </script>
 </head>
 <body>
@@ -96,113 +125,59 @@
         </header>
 
         <div class="content-area">
+            <div class="panel-card toolbar">
+                <jsp:include page="/Schedule/FilterScheduleForm.jsp" />
+                <button type="button" class="btn btn-primary btn-pill" onclick="showSchedulePanel('addSchedulePanel')">+ Add Schedule</button>
+            </div>
+
             <% if (request.getAttribute("statusMsg") != null) { %>
-                <div class="alert-banner alert-green"><%= escHtml(String.valueOf(request.getAttribute("statusMsg"))) %></div>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
             <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= escHtml(String.valueOf(request.getAttribute("errorMsg"))) %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
-            <div style="display:flex;justify-content:space-between;margin-bottom:16px;">
-                <select id="pkgFilter" class="form-control" style="max-width:320px;" onchange="filterSchedules()">
-                    <option value="">All Packages</option>
-                    <option value="Port Dickson Beach Escape">Port Dickson Beach Escape</option>
-                    <option value="Kuala Lumpur City Highlights">Kuala Lumpur City Highlights</option>
-                </select>
-                <button type="button" class="btn btn-primary" onclick="showFormBox('addSchedBox')">+ Add Schedule</button>
-            </div>
-
-            <div id="addSchedBox" class="panel-card" style="display:none;">
-                <h3>Add New Schedule</h3>
-                <form action="<%= request.getContextPath() %>/ScheduleForm" method="post">
-                    <input type="hidden" name="action" value="add">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
-                        <div class="form-group">
-                            <label>Tour Package</label>
-                            <select name="packageId" class="form-control" required>
-                            <%
-                                List<TourPackage> pkgs = (List<TourPackage>) request.getAttribute("packages");
-                                if (pkgs != null && !pkgs.isEmpty()) {
-                                    for (TourPackage p : pkgs) {
-                            %>
-                                <option value="<%= escHtml(p.getPackageId()) %>"><%= escHtml(p.getTourName()) %></option>
-                            <%
-                                    }
-                                } else {
-                            %>
-                                <option value="PKG001">Port Dickson Beach Escape</option>
-                                <option value="PKG002">Kuala Lumpur City Highlights</option>
-                            <%
-                                }
-                            %>
-                            </select>
-                        </div>
-                        <div class="form-group"><label>Tour Date</label><input type="date" name="tourDate" class="form-control" required></div>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm">save schedule</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="showFormBox(null)">cancel</button>
-                </form>
-            </div>
-
-            <div id="editSchedBox" class="panel-card" style="display:none;">
-                <h3>Edit Schedule</h3>
-                <form action="<%= request.getContextPath() %>/ScheduleForm" method="post">
-                    <input type="hidden" name="action" value="edit">
-                    <input type="hidden" name="scheduleId" id="editSchedId">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;">
-                        <div class="form-group"><label>Tour Package</label><input type="text" id="editPkgName" class="form-control" readonly></div>
-                        <div class="form-group"><label>Tour Date</label><input type="date" name="tourDate" id="editTourDate" class="form-control" required></div>
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm">update schedule</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="showFormBox(null)">cancel</button>
-                </form>
-            </div>
-
-            <div id="cancelSchedBox" class="panel-card" style="display:none;border:1px solid #fca5a5;">
-                <h3>Cancel Schedule</h3>
-                <p id="cancelSchedLabel" style="font-size:13px;color:#6b7280;"></p>
-                <form action="<%= request.getContextPath() %>/ScheduleForm" method="post">
-                    <input type="hidden" name="action" value="cancel">
-                    <input type="hidden" name="scheduleId" id="cancelSchedId">
-                    <div class="form-group">
-                        <label>Reason</label>
-                        <select name="reason" class="form-control"><option>Weather or safety concerns</option><option>Guide unavailable</option></select>
-                    </div>
-                    <div class="form-group"><label>Message to the customers (optional)</label><input type="text" name="note" class="form-control"></div>
-                    <button type="submit" class="btn btn-danger btn-sm">Yes, cancel this tour date</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="showFormBox(null)">back</button>
-                </form>
-            </div>
+            <jsp:include page="/Schedule/AddScheduleForm.jsp" />
+            <jsp:include page="/Schedule/UpdateScheduleForm.jsp" />
+            <jsp:include page="/Schedule/CancelScheduleForm.jsp" />
 
             <div class="panel-card">
                 <table>
-                    <thead><tr><th>Package</th><th>Date</th><th>Booked</th><th>Status</th><th>Action</th></tr></thead>
+                    <thead><tr><th>Package</th><th>Date</th><th>Booked</th><th>Status</th><th style="text-align:right;">Action</th></tr></thead>
                     <tbody>
                     <%
                         List<Schedule> scheds = (List<Schedule>) request.getAttribute("schedules");
                         if (scheds != null && !scheds.isEmpty()) {
                             for (Schedule s : scheds) {
                                 String pkgTitle = s.getPackageName() != null ? s.getPackageName() : s.getPackageId();
+                                String niceDate = s.getTourDate() != null ? s.getTourDate().format(longDate) : "";
+                                boolean active = "ACTIVE".equalsIgnoreCase(s.getStatus());
                     %>
-                        <tr class="sched-row" data-pkg="<%= escHtml(pkgTitle) %>">
-                            <td><%= escHtml(pkgTitle) %></td>
-                            <td><%= escHtml(String.valueOf(s.getTourDate())) %></td>
+                        <tr>
+                            <td><%= h(pkgTitle) %></td>
+                            <td><%= niceDate %></td>
                             <td><%= s.getBookedCount() %></td>
-                            <td><span class="badge badge-active"><%= escHtml(s.getStatus()) %></span></td>
-                            <td>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="openEditSched('<%= escJs(s.getScheduleId()) %>','<%= escJs(pkgTitle) %>','<%= escJs(String.valueOf(s.getTourDate())) %>')">Edit</button>
-                                <button type="button" class="btn btn-sm" style="background:#fed7aa;color:#9a3412;" onclick="openCancelSched('<%= escJs(s.getScheduleId()) %>','<%= escJs(pkgTitle + " - " + s.getTourDate()) %>')">cancel</button>
+                            <td><span class="badge <%= badge(s.getStatus()) %>"><%= label(s.getStatus()) %></span></td>
+                            <td class="actions-cell" style="text-align:right;">
+                                <% if (active) { %>
+                                    <button type="button" class="btn btn-sm btn-primary"
+                                            data-id="<%= h(s.getScheduleId()) %>" data-pkgid="<%= h(s.getPackageId()) %>"
+                                            data-date="<%= h(s.getTourDate()) %>"
+                                            onclick="openUpdateSchedule(this)">Edit</button>
+                                    <button type="button" class="btn btn-sm btn-warning"
+                                            data-id="<%= h(s.getScheduleId()) %>" data-pkg="<%= h(pkgTitle) %>"
+                                            data-date="<%= niceDate %>" data-booked="<%= s.getBookedCount() %>"
+                                            onclick="openCancelSchedule(this)">cancel</button>
+                                <% } else { %>
+                                    <span class="muted small">-</span>
+                                <% } %>
                             </td>
                         </tr>
                     <%
                             }
                         } else {
                     %>
-                        <tr class="sched-row" data-pkg="Port Dickson Beach Escape">
-                            <td>Port Dickson Beach Escape</td><td>16 July 2026</td><td>0</td>
-                            <td><span class="badge badge-active">Active</span></td>
-                            <td><button type="button" class="btn btn-primary btn-sm" onclick="openEditSched('SCH001','Port Dickson Beach Escape','2026-07-16')">Edit</button></td>
-                        </tr>
+                        <tr><td colspan="5" class="empty-cell">No schedules found for this package.</td></tr>
                     <%
                         }
                     %>

@@ -28,4 +28,24 @@ public class ReceiptDA {
             return r.getReceiptId();
         }
     }
+
+    /** Receipts keyed by payment ID, so the payments page can show each uploaded file. */
+    public Map<String, Receipt> findAllByPayment() throws SQLException {
+        String sql = "SELECT * FROM RECEIPT";
+        Map<String, Receipt> map = new HashMap<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Receipt r = new Receipt();
+                r.setReceiptId(rs.getString("RECEIPT_ID"));
+                r.setPaymentId(rs.getString("PAYMENT_ID"));
+                r.setFilePath(rs.getString("FILE_PATH"));
+                java.sql.Date d = rs.getDate("UPLOADED_DATE");
+                if (d != null) r.setUploadedDate(d.toLocalDate());
+                map.put(r.getPaymentId(), r);
+            }
+        }
+        return map;
+    }
 }

@@ -10,6 +10,45 @@
 <%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
     private String escHtml(String val) {
         if (val == null) return "";
         return val
@@ -24,6 +63,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
 </head>
@@ -58,29 +98,32 @@
     <main class="main-content">
         <header class="topbar">
             <h1>System Reports</h1>
-            <p>Booking summary, revenue, refunds, and customer feedback</p>
+            <p>Booking summary, revenue, refunds and customer feedback</p>
         </header>
 
         <div class="content-area">
+            <% if (request.getAttribute("statusMsg") != null) { %>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
+            <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
             <div class="stats-grid">
                 <div class="stat-card">
-                    <div class="stat-number">RM<%= request.getAttribute("grossRevenue") != null ? request.getAttribute("grossRevenue") : "0.00" %></div>
+                    <div class="stat-number">RM<%= request.getAttribute("grossRevenue") != null ? money((java.math.BigDecimal) request.getAttribute("grossRevenue")) : "0.00" %></div>
                     <div class="stat-label">Approved Payments</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number">RM<%= request.getAttribute("totalRefunds") != null ? request.getAttribute("totalRefunds") : "0.00" %></div>
+                    <div class="stat-number">RM<%= request.getAttribute("totalRefunds") != null ? money((java.math.BigDecimal) request.getAttribute("totalRefunds")) : "0.00" %></div>
                     <div class="stat-label">Refunds Recorded</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-number"><%= request.getAttribute("avgRating") != null ? request.getAttribute("avgRating") : "4.0" %> / 5</div>
+                    <div class="stat-number"><%= request.getAttribute("avgRating") != null ? request.getAttribute("avgRating") : "-" %> / 5</div>
                     <div class="stat-label">Average Rating</div>
                 </div>
                 <div class="stat-card">
-                    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">Print / Save</div>
+                    <div class="stat-label" style="margin-bottom:8px;">Print or save as PDF</div>
                     <button type="button" class="btn btn-primary btn-sm btn-block" onclick="window.print()">Print Report</button>
                 </div>
             </div>
@@ -98,18 +141,18 @@
                             for (Booking b : bookings) {
                     %>
                         <tr>
-                            <td><%= b.getBookingId() %></td>
-                            <td><%= b.getCustomerName() != null ? b.getCustomerName() : b.getCustomerId() %></td>
-                            <td><%= b.getPackageName() != null ? b.getPackageName() : b.getScheduleId() %></td>
-                            <td><%= b.getTourDate() != null ? b.getTourDate() : b.getBookingDate() %></td>
-                            <td>RM<%= b.getTotalPrice() %></td>
-                            <td><span class="badge badge-confirmed"><%= b.getStatus() %></span></td>
+                            <td><%= h(b.getBookingId()) %></td>
+                            <td><%= h(b.getCustomerName()) %></td>
+                            <td><%= h(b.getPackageName()) %></td>
+                            <td><%= h(b.getTourDate()) %></td>
+                            <td>RM<%= money(b.getTotalPrice()) %></td>
+                            <td><span class="badge <%= badge(b.getStatus()) %>"><%= label(b.getStatus()) %></span></td>
                         </tr>
                     <%
                             }
                         } else {
                     %>
-                        <tr><td>BK00001</td><td>Sarah Lee</td><td>Port Dickson Beach Escape</td><td>2026-07-21</td><td>RM640.00</td><td><span class="badge badge-confirmed">CONFIRMED</span></td></tr>
+                        <tr><td colspan="6" class="empty-cell">No bookings yet.</td></tr>
                     <%
                         }
                     %>
@@ -128,19 +171,21 @@
                         List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
                         if (refunds != null && !refunds.isEmpty()) {
                             for (Refund r : refunds) {
+                                String st = r.getStatus() != null ? r.getStatus().toUpperCase() : "";
+                                String statusText = "APPROVED".equals(st) ? "Transferred" : ("PENDING".equals(st) ? "Ready to transfer" : label(st));
                     %>
                         <tr>
-                            <td><%= r.getRefundId() %></td>
-                            <td><%= r.getBookingId() %></td>
-                            <td>RM<%= r.getAmount() %></td>
-                            <td><%= r.getBankName() %> - <%= r.getAccountNumber() %></td>
-                            <td><span class="badge badge-pending"><%= r.getStatus() %></span></td>
+                            <td><%= h(r.getRefundId()) %></td>
+                            <td><%= h(r.getBookingId()) %></td>
+                            <td>RM<%= money(r.getAmount()) %></td>
+                            <td><%= r.getBankName() != null ? h(r.getBankName()) + " - " + h(r.getAccountNumber()) : "-" %></td>
+                            <td><span class="badge <%= "APPROVED".equals(st) ? "badge-confirmed" : "badge-pending" %>"><%= statusText %></span></td>
                         </tr>
                     <%
                             }
                         } else {
                     %>
-                        <tr><td colspan="5">No refund records yet.</td></tr>
+                        <tr><td colspan="5" class="empty-cell">No refund records yet.</td></tr>
                     <%
                         }
                     %>
@@ -161,17 +206,17 @@
                             for (Feedback f : feedbacks) {
                     %>
                         <tr>
-                            <td><%= f.getFeedbackId() %></td>
-                            <td><%= f.getPackageName() %></td>
+                            <td><%= h(f.getFeedbackId()) %></td>
+                            <td><%= h(f.getPackageName()) %></td>
                             <td><%= f.getRating() %> / 5</td>
-                            <td><%= f.getComments() %></td>
-                            <td><%= f.getSubmittedDate() %></td>
+                            <td><%= h(f.getComments()) %></td>
+                            <td><%= h(f.getSubmittedDate()) %></td>
                         </tr>
                     <%
                             }
                         } else {
                     %>
-                        <tr><td>FBK001</td><td>Port Dickson Beach Escape</td><td>4 / 5</td><td>Amazing experience with Kamini! Friendly, patient, and well organized.</td><td>2026-07-12</td></tr>
+                        <tr><td colspan="5" class="empty-cell">No feedback yet.</td></tr>
                     <%
                         }
                     %>

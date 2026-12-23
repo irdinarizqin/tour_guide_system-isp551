@@ -8,6 +8,9 @@ package controller;
 import dao.AdminDA;
 import dao.CustomerDA;
 import java.io.IOException;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -20,6 +23,7 @@ import model.Customer;
 @WebServlet(name = "ProfileController", urlPatterns = {"/ProfileForm"})
 public class ProfileController extends HttpServlet {
 
+    private static final Logger LOG = Logger.getLogger(ProfileController.class.getName());
     private static final String PROFILE_JSP = "/Profile/ProfileForm.jsp";
     private static final String LOGIN_PAGE = "/Login/LoginForm.jsp";
 
@@ -64,10 +68,7 @@ public class ProfileController extends HttpServlet {
 
                 boolean updated;
                 if ("ADMIN".equalsIgnoreCase(role)) {
-                    Admin existing = adminDA.findById(userId);
-                    if (existing == null && session.getAttribute("userEmail") != null) {
-                        existing = adminDA.findByEmail(session.getAttribute("userEmail").toString());
-                    }
+                    Admin existing = findAdminSafely(userId, session);
                     String targetId = existing != null ? existing.getAccountId() : userId;
                     Admin admin = new Admin(
                         targetId,
@@ -79,10 +80,7 @@ public class ProfileController extends HttpServlet {
                     updated = adminDA.updateAdmin(admin, updatePassword);
                     userId = targetId;
                 } else {
-                    Customer existing = customerDA.findById(userId);
-                    if (existing == null && session.getAttribute("userEmail") != null) {
-                        existing = customerDA.findByEmail(session.getAttribute("userEmail").toString());
-                    }
+                    Customer existing = findCustomerSafely(userId, session);
                     String targetId = existing != null ? existing.getAccountId() : userId;
                     Customer cust = new Customer(
                         targetId,
@@ -131,12 +129,42 @@ public class ProfileController extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + LOGIN_PAGE + "?deleted=true");
                 return;
             }
+        } catch (UnsupportedOperationException e) {
+            LOG.log(Level.WARNING, "DAO method not implemented for action " + action, e);
+            request.setAttribute("errorMsg", "Profile action is not yet implemented in the database layer.");
         } catch (Exception e) {
+            LOG.log(Level.SEVERE, "Database operation failed for action " + action, e);
             request.setAttribute("errorMsg", "Database operation failed: " + e.getMessage());
         }
 
         loadProfileIntoSession(request);
         request.getRequestDispatcher(PROFILE_JSP).forward(request, response);
+    }
+
+    private Admin findAdminSafely(String userId, HttpSession session) throws SQLException {
+        try {
+            Admin admin = adminDA.findById(userId);
+            if (admin == null && session.getAttribute("userEmail") != null) {
+                admin = adminDA.findByEmail(session.getAttribute("userEmail").toString());
+            }
+            return admin;
+        } catch (UnsupportedOperationException e) {
+            LOG.log(Level.FINE, "AdminDA lookup not supported yet", e);
+            return null;
+        }
+    }
+
+    private Customer findCustomerSafely(String userId, HttpSession session) throws SQLException {
+        try {
+            Customer cust = customerDA.findById(userId);
+            if (cust == null && session.getAttribute("userEmail") != null) {
+                cust = customerDA.findByEmail(session.getAttribute("userEmail").toString());
+            }
+            return cust;
+        } catch (UnsupportedOperationException e) {
+            LOG.log(Level.FINE, "CustomerDA lookup not supported yet", e);
+            return null;
+        }
     }
 
     private void loadProfileIntoSession(HttpServletRequest request) {
@@ -146,10 +174,7 @@ public class ProfileController extends HttpServlet {
 
         try {
             if ("ADMIN".equalsIgnoreCase(role)) {
-                Admin admin = adminDA.findById(userId);
-                if (admin == null && session.getAttribute("userEmail") != null) {
-                    admin = adminDA.findByEmail(session.getAttribute("userEmail").toString());
-                }
+                Admin admin = findAdminSafely(userId, session);
                 if (admin != null) {
                     session.setAttribute("userRole", "ADMIN");
                     session.setAttribute("userId", admin.getAccountId());
@@ -158,10 +183,7 @@ public class ProfileController extends HttpServlet {
                     session.setAttribute("userPhone", admin.getPhone() != null ? admin.getPhone() : "");
                 }
             } else {
-                Customer cust = customerDA.findById(userId);
-                if (cust == null && session.getAttribute("userEmail") != null) {
-                    cust = customerDA.findByEmail(session.getAttribute("userEmail").toString());
-                }
+                Customer cust = findCustomerSafely(userId, session);
                 if (cust != null) {
                     session.setAttribute("userRole", "CUSTOMER");
                     session.setAttribute("userId", cust.getAccountId());
@@ -171,6 +193,7 @@ public class ProfileController extends HttpServlet {
                 }
             }
         } catch (Exception e) {
+            LOG.log(Level.WARNING, "Error loading profile from database", e);
             request.setAttribute("errorMsg", "Error loading profile from database: " + e.getMessage());
         }
     }

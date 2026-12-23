@@ -4,19 +4,48 @@
     Author     : irdin
 --%>
 
-<%@page import="java.util.Locale"%>
 <%@page import="model.TourPackage"%>
 <%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
-    private String escJs(String val) {
-        if (val == null) return "";
-        return val
-            .replace("\\", "\\\\")
-            .replace("'", "\\'")
-            .replace("\r\n", "\\n")
-            .replace("\n", "\\n")
-            .replace("\r", "\\n");
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 
     private String escHtml(String val) {
@@ -28,59 +57,29 @@
             .replace("\"", "&quot;")
             .replace("'", "&#39;");
     }
-
-    private String resolvePackageImageUrl(TourPackage p, String contextPath) {
-        String ctx = (contextPath != null) ? contextPath : "";
-        String imgUrl = (p != null && p.getImageURL() != null) ? p.getImageURL().trim() : "";
-
-        if (!imgUrl.isEmpty()) {
-            String lower = imgUrl.toLowerCase(Locale.ROOT);
-            if (lower.startsWith("http://") || lower.startsWith("https://") || lower.startsWith("data:image/")) {
-                return imgUrl;
-            }
-            if (imgUrl.startsWith("/")) {
-                return imgUrl.startsWith(ctx + "/") ? imgUrl : ctx + imgUrl;
-            }
-            if (imgUrl.contains("/")) {
-                return ctx + "/" + imgUrl;
-            }
-            return ctx + "/images/" + imgUrl;
-        }
-
-        String name = (p != null && p.getTourName() != null)
-            ? p.getTourName().toLowerCase(Locale.ROOT)
-            : "";
-
-        if (name.contains("port dickson")) {
-            return ctx + "/images/port-dickson.jpg";
-        }
-        if (name.contains("kuala lumpur") || name.contains("kl ")) {
-            return ctx + "/images/kl-city.jpg";
-        }
-        if (name.contains("batu caves")) {
-            return ctx + "/images/batu-caves.jpg";
-        }
-        if (name.contains("malacca") || name.contains("melaka")) {
-            return ctx + "/images/malacca.jpg";
-        }
-        return ctx + "/images/default-tour.jpg";
-    }
 %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Manage Packages - Explore Malaysia with Kamini</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tour Packages - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
-        function openDeleteModal(id, name) {
-            document.getElementById('delPkgId').value = id;
-            document.getElementById('delPkgName').innerText = name;
-            toggleModal('deleteModal', true);
-        }
+        // Close a modal by clicking the dark background or pressing Esc
+        document.addEventListener('click', function (e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
+            }
+        });
     </script>
 </head>
 <body>
@@ -112,84 +111,66 @@
     </aside>
 
     <main class="main-content">
-        <header class="topbar"><h1>Manage Packages</h1></header>
+        <header class="topbar">
+            <h1>Tour Packages</h1>
+            <p>Add, update and remove the tours customers can book</p>
+        </header>
         <div class="content-area">
             <% if (request.getAttribute("statusMsg") != null) { %>
-                <div class="alert-banner alert-green"><%= escHtml(String.valueOf(request.getAttribute("statusMsg"))) %></div>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
             <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= escHtml(String.valueOf(request.getAttribute("errorMsg"))) %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
-            <%
-                String searchParam = request.getParameter("search");
-                boolean hasSearch = searchParam != null && !searchParam.trim().isEmpty();
-            %>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
-                <form action="<%= request.getContextPath() %>/TourPackageForm" method="get" style="display:flex;gap:8px;flex:1;max-width:460px;">
-                    <input type="text" name="search" value="<%= escHtml(searchParam) %>" class="form-control" placeholder="Search by package name or destination...">
-                    <button type="submit" class="btn btn-secondary">Search</button>
-                    <% if (hasSearch) { %>
-                        <a href="<%= request.getContextPath() %>/TourPackageForm" class="btn btn-secondary">Clear search</a>
-                    <% } %>
-                </form>
-                <a href="<%= request.getContextPath() %>/Packages/AddPackageForm.jsp" class="btn btn-primary">+ Add New Package</a>
+            <div class="page-actions">
+                <jsp:include page="/Packages/SearchPackageForm.jsp" />
+                <button type="button" class="btn btn-primary" onclick="toggleModal('addModal', true)">+ Add New Package</button>
             </div>
 
             <div class="panel-card">
                 <table>
                     <thead>
-                        <tr><th>Image</th><th>Package</th><th>Price</th><th>Duration</th><th>Category</th><th>Status</th><th>Actions</th></tr>
+                        <tr><th>Package</th><th>Destination</th><th>Price (RM)</th><th>Duration</th><th>Category</th><th>Status</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
                     <%
                         List<TourPackage> pkgs = (List<TourPackage>) request.getAttribute("packages");
                         if (pkgs != null && !pkgs.isEmpty()) {
                             for (TourPackage p : pkgs) {
-                                String statusBadge = "ACTIVE".equalsIgnoreCase(p.getStatus()) ? "badge-active" : "badge-cancelled";
-                                String imgSrc = resolvePackageImageUrl(p, request.getContextPath());
                     %>
                         <tr>
-                            <td>
-                                <img src="<%= escHtml(imgSrc) %>"
-                                     alt="<%= escHtml(p.getTourName()) %>"
-                                     style="width:64px;height:48px;object-fit:cover;border-radius:6px;display:block;"
-                                     onerror="this.style.display='none';">
-                            </td>
-                            <td><strong><%= escHtml(p.getTourName()) %></strong></td>
-                            <td><%= escHtml(String.valueOf(p.getPrice())) %></td>
-                            <td><%= escHtml(p.getDuration()) %></td>
-                            <td><span class="badge badge-active"><%= escHtml(p.getCategory()) %></span></td>
-                            <td><span class="badge <%= statusBadge %>"><%= escHtml(p.getStatus()) %></span></td>
-                            <td style="white-space: nowrap;">
-                                <a href="<%= request.getContextPath() %>/Packages/ViewPackageForm.jsp?packageId=<%= escHtml(p.getPackageId()) %>" class="btn btn-sm btn-secondary">View</a>
-                                <a href="<%= request.getContextPath() %>/Packages/UpdatePackageForm.jsp?packageId=<%= escHtml(p.getPackageId()) %>" class="btn btn-sm btn-secondary">Edit</a>
+                            <td><strong><%= h(p.getTourName()) %></strong></td>
+                            <td><%= h(p.getDestination()) %></td>
+                            <td><%= money(p.getPrice()) %></td>
+                            <td><%= h(p.getDuration()) %></td>
+                            <td><span class="badge badge-neutral"><%= h(p.getCategory()) %></span></td>
+                            <td><span class="badge <%= badge(p.getStatus()) %>"><%= label(p.getStatus()) %></span></td>
+                            <td class="actions-cell">
+                                <button type="button" class="btn btn-sm btn-info"
+                                        data-id="<%= h(p.getPackageId()) %>"
+                                        data-name="<%= h(p.getTourName()) %>" data-dest="<%= h(p.getDestination()) %>"
+                                        data-price="<%= p.getPrice() != null ? p.getPrice().toPlainString() : "" %>" data-dur="<%= h(p.getDuration()) %>"
+                                        data-cat="<%= h(p.getCategory()) %>" data-status="<%= h(p.getStatus()) %>"
+                                        data-desc="<%= h(p.getDescription()) %>" data-itin="<%= h(p.getItinerary()) %>"
+                                        onclick="openViewPackage(this)">View</button>
+                                <button type="button" class="btn btn-sm btn-secondary"
+                                        data-id="<%= h(p.getPackageId()) %>"
+                                        data-name="<%= h(p.getTourName()) %>" data-dest="<%= h(p.getDestination()) %>"
+                                        data-price="<%= p.getPrice() != null ? p.getPrice().toPlainString() : "" %>" data-dur="<%= h(p.getDuration()) %>"
+                                        data-cat="<%= h(p.getCategory()) %>" data-status="<%= h(p.getStatus()) %>"
+                                        data-desc="<%= h(p.getDescription()) %>" data-itin="<%= h(p.getItinerary()) %>"
+                                        onclick="openUpdatePackage(this)">Update</button>
                                 <button type="button" class="btn btn-sm btn-danger"
-                                    onclick="openDeleteModal('<%= escJs(p.getPackageId()) %>','<%= escJs(p.getTourName()) %>')">
-                                    Delete
-                                </button>
+                                        data-id="<%= h(p.getPackageId()) %>" data-name="<%= h(p.getTourName()) %>"
+                                        onclick="openDeletePackage(this)">Delete</button>
                             </td>
                         </tr>
                     <%
                             }
-                        } else if (hasSearch) {
-                    %>
-                        <tr>
-                            <td colspan="7" style="text-align:center; padding:32px 16px;">
-                                <p style="font-weight:600; margin-bottom:6px;">No packages found</p>
-                                <p style="font-size:13px; color:#6b7280; margin-bottom:12px;">No matching packages for "<%= escHtml(searchParam.trim()) %>".</p>
-                                <a href="<%= request.getContextPath() %>/TourPackageForm" class="btn btn-sm btn-secondary">Clear search</a>
-                            </td>
-                        </tr>
-                    <%
                         } else {
                     %>
-                        <tr>
-                            <td colspan="7" style="text-align:center; padding:32px 16px;">
-                                <p style="font-weight:600; margin-bottom:6px;">No tour packages available</p>
-                                <p style="font-size:13px; color:#6b7280; margin-bottom:12px;">Click "+ Add New Package" to create your first tour package.</p>
-                            </td>
-                        </tr>
+                        <tr><td colspan="7" class="empty-cell">No packages found. Add your first tour package to get started.</td></tr>
                     <%
                         }
                     %>
@@ -200,21 +181,9 @@
     </main>
 </div>
 
-<div id="deleteModal" class="modal-overlay">
-    <div class="modal-box" style="max-width:440px;">
-        <h3 style="margin-bottom:10px;">Delete Tour Package</h3>
-        <p style="font-size:13px;margin-bottom:16px;">
-            Delete <strong id="delPkgName"></strong>? This action cannot be undone.
-        </p>
-        <form action="<%= request.getContextPath() %>/TourPackageForm" method="post">
-            <input type="hidden" name="action" value="delete">
-            <input type="hidden" name="packageId" id="delPkgId">
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('deleteModal', false)">Cancel</button>
-                <button type="submit" class="btn btn-danger">Confirm Delete</button>
-            </div>
-        </form>
-    </div>
-</div>
+<jsp:include page="/Packages/AddPackageForm.jsp" />
+<jsp:include page="/Packages/ViewPackageForm.jsp" />
+<jsp:include page="/Packages/UpdatePackageForm.jsp" />
+<jsp:include page="/Packages/DeletePackageForm.jsp" />
 </body>
 </html>

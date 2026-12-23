@@ -1044,6 +1044,10 @@ tbody tr:hover {
     border-bottom-color: #157a55;
 }
 
+a.tab-item {
+    text-decoration: none;
+}
+
 /* Tour cards (Browse Tours / Customer Dashboard) */
 .tours-grid {
     display: grid;
@@ -1151,6 +1155,271 @@ td .tour-img-box,
     border-color: #cfe8db;
 }
 
+
+/* ==================== 7b. Page helpers ==================== */
+.muted {
+    color: #64746e;
+}
+
+.small {
+    font-size: 12px;
+}
+
+.panel-head,
+.page-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.page-actions {
+    margin-bottom: 16px;
+}
+
+.filter-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.actions-cell {
+    white-space: nowrap;
+}
+
+.empty-cell {
+    text-align: center;
+    color: #64746e;
+    padding: 28px 12px;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    grid-column: 1 / -1;
+}
+
+.empty-state h3 {
+    margin-bottom: 4px;
+}
+
+.badge-neutral {
+    background-color: #eef2f1;
+    color: #3f4f49;
+}
+
+.btn:disabled,
+.btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 12px;
+}
+
+.form-row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0 10px;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.modal-actions .btn + .btn {
+    margin-left: 0;
+}
+
+.detail-list {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 6px 12px;
+    margin: 12px 0 16px;
+    font-size: 13px;
+}
+
+.detail-list dt {
+    color: #64746e;
+}
+
+.detail-list dd {
+    margin: 0;
+    font-weight: 500;
+}
+
+.text-box {
+    background-color: #f7fbf9;
+    border: 1px solid #dfe8e4;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 6px 0 12px;
+    font-size: 13px;
+    white-space: pre-line;
+}
+
+.note-box {
+    background-color: #fff8e6;
+    border: 1px solid #f3e0ad;
+    color: #7a5600;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 12px;
+    font-size: 13px;
+}
+
+.total-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #effaf4;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 6px 0 14px;
+}
+
+.total-box strong {
+    font-size: 18px;
+    color: #134e3a;
+}
+
+.decision-form {
+    border: 1px solid #dfe8e4;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 12px;
+}
+
+.decision-form > p {
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+/* My Bookings cards */
+.booking-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.booking-main {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+}
+
+.booking-thumb {
+    width: 110px;
+    height: 80px;
+}
+
+.booking-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 12px;
+    color: #3f4f49;
+}
+
+.booking-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.booking-actions .btn + .btn {
+    margin-left: 0;
+}
+
+/* Reviews */
+.review-item {
+    border-bottom: 1px solid #dfe8e4;
+    padding: 12px 0;
+}
+
+.review-item:last-child {
+    border-bottom: none;
+}
+
+.review-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.stars {
+    color: #e0a526;
+    letter-spacing: 2px;
+}
+
+
+/* Manage Schedule (UCD150) */
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+}
+
+.form-panel h3 {
+    margin-bottom: 12px;
+}
+
+.form-panel .btn + .btn {
+    margin-left: 6px;
+}
+
+.panel-danger {
+    border: 1px solid #f0a8a8;
+}
+
+.warn-box {
+    margin: 10px 0 14px;
+}
+
+.btn-warning {
+    background-color: #fdc98a;
+    color: #7a3e00;
+    border-color: #f7b96b;
+}
+
+.btn-warning:hover {
+    background-color: #fbb86a;
+}
+
+.btn-danger-solid {
+    background-color: #c62828;
+    color: #ffffff;
+}
+
+.btn-danger-solid:hover {
+    background-color: #a91f1f;
+    color: #ffffff;
+}
+
+.btn-muted {
+    background-color: #d5dbd9;
+    color: #3f4f49;
+}
+
+.btn-muted:hover {
+    background-color: #c4cbc8;
+}
+
 /* ==================== 8. Responsive & print ==================== */
 @media (max-width: 960px) {
     .stats-grid {
@@ -1242,7 +1511,9 @@ td .tour-img-box,
 
 @media (max-width: 560px) {
     .stats-grid,
-    .dest-grid {
+    .dest-grid,
+    .form-row-2,
+    .form-row-3 {
         grid-template-columns: 1fr;
     }
 
@@ -1266,7 +1537,8 @@ td .tour-img-box,
     }
 
     .sidebar,
-    .btn {
+    .btn,
+    .modal-overlay {
         display: none !important;
     }
 

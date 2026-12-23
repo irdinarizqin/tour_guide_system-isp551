@@ -4,11 +4,52 @@
     Author     : irdin
 --%>
 
+<%@page import="model.Booking"%>
 <%@page import="model.Payment"%>
-<%@page import="model.Refund"%>
+<%@page import="model.Receipt"%>
 <%@page import="java.util.List"%>
+<%@page import="java.util.Map"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
     private String escHtml(String val) {
         if (val == null) return "";
         return val
@@ -23,22 +64,24 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Manage Payments - Explore Malaysia with Kamini</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payments - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
-        function openReceipt(payId, bookingId, amount) {
-            document.getElementById('recPaymentId').value = payId;
-            document.getElementById('recMeta').innerText = 'Payment: ' + payId + ' | Booking: ' + bookingId + ' | Amount: RM' + amount;
-            toggleModal('receiptModal', true);
-        }
-        function openRefund(refundId, bookingId, amount) {
-            document.getElementById('refId').value = refundId;
-            document.getElementById('refMeta').innerText = 'Refund: ' + refundId + ' | Booking: ' + bookingId + ' | Amount: RM' + amount;
-            toggleModal('refundModal', true);
-        }
+        // Close a modal by clicking the dark background or pressing Esc
+        document.addEventListener('click', function (e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
+            }
+        });
     </script>
 </head>
 <body>
@@ -51,7 +94,7 @@
                 <li><a href="<%= request.getContextPath() %>/TourPackageForm">Packages</a></li>
                 <li><a href="<%= request.getContextPath() %>/ScheduleForm">Schedules</a></li>
                 <li><a href="<%= request.getContextPath() %>/ABookingForm">Bookings</a></li>
-                <li><a href="<%= request.getContextPath() %>/PaymentForm" class="active">Payments <span>1</span></a></li>
+                <li><a href="<%= request.getContextPath() %>/PaymentForm" class="active">Payments</a></li>
                 <li><a href="<%= request.getContextPath() %>/ReportForm">Reports</a></li>
             </ul>
         </div>
@@ -71,131 +114,89 @@
 
     <main class="main-content">
         <header class="topbar">
-            <h1>Manage Payments</h1>
-            <p>Check receipts and send refunds</p>
+            <h1>Payments</h1>
+            <p>Check payment receipts and transfer refunds</p>
         </header>
 
         <div class="content-area">
             <% if (request.getAttribute("statusMsg") != null) { %>
-                <div class="alert-banner alert-green"><%= request.getAttribute("statusMsg") %></div>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
             <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
-            <div class="panel-card">
-                <h3>Payment Receipts</h3>
-                <%
-                    List<Payment> payments = (List<Payment>) request.getAttribute("payments");
-                    if (payments != null && !payments.isEmpty()) {
-                        for (Payment p : payments) {
-                %>
-                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                        <div>
-                            <span class="badge badge-pending"><%= p.getStatus() %></span> <strong><%= p.getBookingId() %></strong><br>
-                            <small style="color:#6b7280;">Payment ID: <%= p.getPaymentId() %></small>
-                        </div>
-                        <div style="text-align:right;">
-                            <strong>RM<%= p.getAmount() %></strong><br>
-                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openReceipt('<%= p.getPaymentId() %>','<%= p.getBookingId() %>','<%= p.getAmount() %>')">Review</button>
-                        </div>
-                    </div>
-                <%
-                        }
-                    } else {
-                %>
-                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                        <div>
-                            <span class="badge badge-pending">Waiting for Check</span> <strong>BK-00022</strong><br>
-                            <strong>Batu Caves &amp; Cultural Tour</strong><br>
-                            <small style="color:#6b7280;">Sarah Lee - 28 Oct 2026, 22:01</small>
-                        </div>
-                        <div style="text-align:right;">
-                            <strong>RM500.00</strong><br>
-                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openReceipt('PAY001','BK-00022','500.00')">Review</button>
-                        </div>
-                    </div>
-                <%
-                    }
-                %>
+            <div class="tabs">
+                <a href="<%= request.getContextPath() %>/PaymentForm" class="tab-item active">Receipts</a>
+                <a href="<%= request.getContextPath() %>/RefundForm" class="tab-item">Refunds</a>
+            </div>
 
-                <h3 style="margin-top:18px;">Refunds Queue</h3>
-                <%
-                    List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
-                    if (refunds != null && !refunds.isEmpty()) {
-                        for (Refund rf : refunds) {
-                %>
-                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                        <div>
-                            <span class="badge badge-pending"><%= rf.getStatus() %></span> <strong><%= rf.getBookingId() %></strong><br>
-                            <small style="color:#6b7280;"><%= rf.getBankName() %> - <%= rf.getAccountHolder() %> - <%= rf.getAccountNumber() %></small>
-                        </div>
-                        <div style="text-align:right;">
-                            <strong>RM<%= rf.getAmount() %></strong><br>
-                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openRefund('<%= rf.getRefundId() %>','<%= rf.getBookingId() %>','<%= rf.getAmount() %>')">Process</button>
-                        </div>
-                    </div>
-                <%
+            <div class="page-actions">
+                <jsp:include page="/Payment/FilterPaymentForm.jsp" />
+            </div>
+
+            <%
+                List<Payment> payments = (List<Payment>) request.getAttribute("payments");
+                Map<String, Receipt> receiptMap = (Map<String, Receipt>) request.getAttribute("receiptMap");
+                Map<String, Booking> bookingMap = (Map<String, Booking>) request.getAttribute("bookingMap");
+            %>
+            <div class="panel-card">
+                <table>
+                    <thead>
+                        <tr><th>Payment ID</th><th>Booking</th><th>Customer</th><th>Tour</th><th>Amount</th><th>Receipt</th><th>Status</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                    <%
+                        if (payments != null && !payments.isEmpty()) {
+                            for (Payment p : payments) {
+                                Booking b = bookingMap != null ? bookingMap.get(p.getBookingId()) : null;
+                                Receipt r = receiptMap != null ? receiptMap.get(p.getPaymentId()) : null;
+                                String file = r != null && r.getFilePath() != null ? r.getFilePath() : "";
+                                String cust = b != null ? b.getCustomerName() : "";
+                                String pkg = b != null ? b.getPackageName() : "";
+                    %>
+                        <tr>
+                            <td><%= h(p.getPaymentId()) %></td>
+                            <td><%= h(p.getBookingId()) %></td>
+                            <td><%= h(cust) %></td>
+                            <td><%= h(pkg) %></td>
+                            <td>RM<%= money(p.getAmount()) %></td>
+                            <td><% if (!file.isEmpty()) { %><a href="<%= request.getContextPath() %>/<%= h(file) %>" target="_blank"><%= h(file) %></a><% } else { %>-<% } %></td>
+                            <td>
+                                <span class="badge <%= badge(p.getStatus()) %>"><%= label(p.getStatus()) %></span>
+                                <% if (p.getRejectionReason() != null && !p.getRejectionReason().isEmpty()) { %>
+                                    <div class="muted small"><%= h(p.getRejectionReason()) %></div>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if ("TO CHECK".equalsIgnoreCase(p.getStatus())) { %>
+                                    <button type="button" class="btn btn-primary btn-sm"
+                                            data-id="<%= h(p.getPaymentId()) %>" data-booking="<%= h(p.getBookingId()) %>"
+                                            data-cust="<%= h(cust) %>" data-pkg="<%= h(pkg) %>"
+                                            data-amount="<%= money(p.getAmount()) %>" data-file="<%= h(file) %>"
+                                            onclick="openReviewReceipt(this)">Review</button>
+                                <% } else { %>
+                                    <span class="muted small">Checked</span>
+                                <% } %>
+                            </td>
+                        </tr>
+                    <%
+                            }
+                        } else {
+                    %>
+                        <tr><td colspan="8" class="empty-cell">No receipts found.</td></tr>
+                    <%
                         }
-                    } else {
-                %>
-                    <div class="panel-card" style="border:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;">
-                        <div>
-                            <span class="badge badge-pending">Ready to Transfer</span> <strong>BK-00026</strong><br>
-                            <strong>Malacca Heritage Day Trip</strong><br>
-                            <small style="color:#6b7280;">Refund Queue - Sarah Lee</small>
-                        </div>
-                        <div style="text-align:right;">
-                            <strong>RM1,260.00</strong><br>
-                            <button type="button" class="btn btn-primary btn-sm" style="margin-top:6px;" onclick="openRefund('RFD001','BK-00026','1260.00')">Process</button>
-                        </div>
-                    </div>
-                <%
-                    }
-                %>
+                    %>
+                    </tbody>
+                </table>
             </div>
         </div>
     </main>
 </div>
 
-<div id="receiptModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Check Payment Receipt</h3>
-        <p id="recMeta" style="font-size:12px;color:#6b7280;"></p>
-        <div class="tour-img-box" style="margin:12px 0;">Uploaded Receipt Preview</div>
-        <form action="<%= request.getContextPath() %>/PaymentForm" method="post">
-            <input type="hidden" name="action" value="verify">
-            <input type="hidden" name="paymentId" id="recPaymentId">
-            <div class="form-group">
-                <label>Decision</label>
-                <select name="decision" class="form-control">
-                    <option value="APPROVED">Approve Receipt</option>
-                    <option value="NOT ACCEPTED">Reject Receipt</option>
-                </select>
-            </div>
-            <div class="form-group"><label>Reason / Note</label><input type="text" name="reason" class="form-control"></div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('receiptModal', false)">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Decision</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="refundModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Complete Refund</h3>
-        <p id="refMeta" style="font-size:12px;color:#6b7280;"></p>
-        <form action="<%= request.getContextPath() %>/PaymentForm" method="post">
-            <input type="hidden" name="action" value="refund">
-            <input type="hidden" name="refundId" id="refId">
-            <div class="form-group"><label>Transaction Reference*</label><input type="text" name="transferRef" class="form-control" required></div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('refundModal', false)">Close</button>
-                <button type="submit" class="btn btn-primary">Complete Refund</button>
-            </div>
-        </form>
-    </div>
-</div>
+<jsp:include page="/Payment/ReviewReceiptForm.jsp" />
+<jsp:include page="/Payment/ApprovePaymentForm.jsp" />
+<jsp:include page="/Payment/RejectPaymentForm.jsp" />
 </body>
 </html>

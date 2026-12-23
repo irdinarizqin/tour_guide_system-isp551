@@ -8,29 +8,72 @@
 <%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
-    private String escHtml(String val) {
-        if (val == null) return "";
-        return val
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("<"); break;
+                case '>': sb.append(">"); break;
+                case '&': sb.append("&"); break;
+                case 39: sb.append("'"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
+    }
+
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
     }
 %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Manage Bookings - Explore Malaysia with Kamini</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bookings - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
-        function openCancel(bookingId) {
-            document.getElementById('cancelBookingId').value = bookingId;
-            toggleModal('cancelBookingModal', true);
+        // Close a modal by clicking the dark background or pressing Esc
+        document.addEventListener('click', function (e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
+            }
+        });
+        function filterStatus() {
+            const val = document.getElementById('statusFilter').value;
+            document.querySelectorAll('.booking-row').forEach(function (row) {
+                row.style.display = (!val || row.dataset.status === val) ? '' : 'none';
+            });
         }
     </script>
 </head>
@@ -54,8 +97,8 @@
                style="display:block;padding:10px 12px;margin-bottom:8px;border-radius:8px;text-decoration:none;font-weight:600;">
                 <div>Profile</div>
                 <small style="display:block;font-weight:400;opacity:0.8;">
-                    <%= session.getAttribute("userName") != null ? escHtml(session.getAttribute("userName").toString()) : "Kamini" %>
-                    (<%= session.getAttribute("userEmail") != null ? escHtml(session.getAttribute("userEmail").toString()) : "kamini@gmail.com" %>)
+                    <%= session.getAttribute("userName") != null ? h(session.getAttribute("userName")) : "Kamini" %>
+                    (<%= session.getAttribute("userEmail") != null ? h(session.getAttribute("userEmail")) : "kamini@gmail.com" %>)
                 </small>
             </a>
             <a href="<%= request.getContextPath() %>/auth?action=logout" class="btn-logout">Log Out</a>
@@ -63,52 +106,77 @@
     </aside>
 
     <main class="main-content">
-        <header class="topbar"><h1>Manage Bookings</h1></header>
+        <header class="topbar">
+            <h1>Bookings</h1>
+            <p>Every booking made by your customers</p>
+        </header>
         <div class="content-area">
             <% if (request.getAttribute("statusMsg") != null) { %>
-                <div class="alert-banner alert-green"><%= request.getAttribute("statusMsg") %></div>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
             <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= request.getAttribute("errorMsg") %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
+
+            <div class="page-actions">
+                <select id="statusFilter" class="form-control" style="max-width:220px;" onchange="filterStatus()">
+                    <option value="">All statuses</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="CONFIRMED">Confirmed</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CANCELLED">Cancelled</option>
+                </select>
+            </div>
 
             <div class="panel-card">
                 <table>
                     <thead>
-                        <tr><th>Booking Ref</th><th>Customer</th><th>Tour Package</th><th>Tour Date</th><th>Participants</th><th>Total</th><th>Status</th><th>Actions</th></tr>
+                        <tr><th>Booking Ref</th><th>Customer</th><th>Tour Package</th><th>Tour Date</th><th>Pax</th><th>Total</th><th>Status</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
                     <%
                         List<Booking> list = (List<Booking>) request.getAttribute("bookings");
                         if (list != null && !list.isEmpty()) {
                             for (Booking b : list) {
+                                String st = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
                     %>
-                        <tr>
-                            <td><%= b.getBookingId() %></td>
-                            <td><%= b.getCustomerName() != null ? b.getCustomerName() : b.getCustomerId() %></td>
-                            <td><%= b.getPackageName() != null ? b.getPackageName() : b.getScheduleId() %></td>
-                            <td><%= b.getTourDate() != null ? b.getTourDate() : b.getBookingDate() %></td>
+                        <tr class="booking-row" data-status="<%= h(st) %>">
+                            <td><%= h(b.getBookingId()) %></td>
+                            <td><%= h(b.getCustomerName()) %></td>
+                            <td><%= h(b.getPackageName()) %></td>
+                            <td><%= h(b.getTourDate()) %></td>
                             <td><%= b.getNumberOfParticipants() %></td>
-                            <td>RM<%= b.getTotalPrice() %></td>
-                            <td><span class="badge badge-confirmed"><%= b.getStatus() %></span></td>
-                            <td>
-                                <form action="<%= request.getContextPath() %>/ABookingForm" method="post" style="display:inline;">
-                                    <input type="hidden" name="action" value="complete">
-                                    <input type="hidden" name="bookingId" value="<%= b.getBookingId() %>">
-                                    <button type="submit" class="btn btn-sm btn-info">Complete</button>
-                                </form>
-                                <button type="button" class="btn btn-sm btn-danger" onclick="openCancel('<%= b.getBookingId() %>')">Cancel</button>
+                            <td>RM<%= money(b.getTotalPrice()) %></td>
+                            <td><span class="badge <%= badge(st) %>"><%= label(st) %></span></td>
+                            <td class="actions-cell">
+                                <button type="button" class="btn btn-sm btn-secondary"
+                                        data-ref="<%= h(b.getBookingId()) %>" data-cust="<%= h(b.getCustomerName()) %>"
+                                        data-pkg="<%= h(b.getPackageName()) %>" data-date="<%= h(b.getTourDate()) %>"
+                                        data-pax="<%= b.getNumberOfParticipants() %>" data-total="<%= money(b.getTotalPrice()) %>"
+                                        data-hotel="<%= h(b.getHotelName()) %>" data-pickup="<%= h(b.getPickupDetails()) %>"
+                                        data-req="<%= h(b.getSpecialRequests()) %>" data-booked="<%= h(b.getBookingDate()) %>"
+                                        data-status="<%= label(st) %>"
+                                        onclick="openAViewBooking(this)">View</button>
+                                <% if ("CONFIRMED".equals(st)) { %>
+                                    <form action="<%= request.getContextPath() %>/ABookingForm" method="post" style="display:inline;">
+                                        <input type="hidden" name="action" value="complete">
+                                        <input type="hidden" name="bookingId" value="<%= h(b.getBookingId()) %>">
+                                        <button type="submit" class="btn btn-sm btn-info" title="Mark this tour as done so the customer can review it">Complete</button>
+                                    </form>
+                                <% } %>
+                                <% if ("PENDING".equals(st) || "CONFIRMED".equals(st)) { %>
+                                    <button type="button" class="btn btn-sm btn-danger"
+                                            data-ref="<%= h(b.getBookingId()) %>" data-cust="<%= h(b.getCustomerName()) %>"
+                                            data-pkg="<%= h(b.getPackageName()) %>" data-status="<%= h(st) %>"
+                                            onclick="openACancelBooking(this)">Cancel</button>
+                                <% } %>
                             </td>
                         </tr>
                     <%
                             }
                         } else {
                     %>
-                        <tr>
-                            <td>BK-00001</td><td>Hasya Damia</td><td>Port Dickson Beach Escape</td><td>20 Oct 2026</td><td>6</td><td>RM1,920.00</td>
-                            <td><span class="badge badge-confirmed">Confirmed</span></td>
-                            <td><button type="button" class="btn btn-sm btn-danger" onclick="openCancel('BK-00001')">Cancel</button></td>
-                        </tr>
+                        <tr><td colspan="8" class="empty-cell">No bookings yet.</td></tr>
                     <%
                         }
                     %>
@@ -119,26 +187,7 @@
     </main>
 </div>
 
-<div id="cancelBookingModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Cancel Booking</h3>
-        <form action="<%= request.getContextPath() %>/ABookingForm" method="post">
-            <input type="hidden" name="action" value="cancel">
-            <input type="hidden" name="bookingId" id="cancelBookingId">
-            <div class="form-group">
-                <label>Reason*</label>
-                <input type="text" name="reason" class="form-control" value="Weather or safety concerns" required>
-            </div>
-            <div class="form-group">
-                <label>Message to the customer (optional)</label>
-                <textarea name="note" class="form-control" rows="2"></textarea>
-            </div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('cancelBookingModal', false)">Close</button>
-                <button type="submit" class="btn btn-danger">Confirm Cancellation</button>
-            </div>
-        </form>
-    </div>
-</div>
+<jsp:include page="/Bookings/AViewBookingForm.jsp" />
+<jsp:include page="/Bookings/ACancelBookingForm.jsp" />
 </body>
 </html>

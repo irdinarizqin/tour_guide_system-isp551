@@ -6,20 +6,50 @@
 
 <%@page import="java.math.BigDecimal"%>
 <%@page import="model.Booking"%>
-<%@page import="model.Schedule"%>
+<%@page import="model.Refund"%>
 <%@page import="java.util.List"%>
+<%@page import="java.util.Map"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
-    private String escJs(String val) {
-        if (val == null) return "";
-        return val
-            .replace("\\", "\\\\")
-            .replace("'", "\\'")
-            .replace("\r\n", "\\n")
-            .replace("\n", "\\n")
-            .replace("\r", "\\n");
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
     }
 
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
     private String escHtml(String val) {
         if (val == null) return "";
         return val
@@ -34,35 +64,30 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Bookings - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
-        function openPaymentModal(bookingId, pkgName, amount) {
-            document.getElementById('payBookingId').value = bookingId;
-            document.getElementById('payBookingRefLabel').innerText = 'Booking Ref: ' + bookingId;
-            document.getElementById('payPkgLabel').innerText = pkgName;
-            document.getElementById('payAmountLabel').innerText = 'RM' + Number(amount).toFixed(2);
-            document.getElementById('payAmountInput').value = amount;
-            toggleModal('paymentModal', true);
-        }
-        function openEditModal(bookingId, pax, hotelName, pickupDetails, specialRequests) {
-            document.getElementById('editBookingId').value = bookingId;
-            document.getElementById('editPax').value = pax;
-            document.getElementById('editHotelName').value = hotelName || '';
-            document.getElementById('editPickupDetails').value = pickupDetails || '';
-            document.getElementById('editSpecialRequests').value = specialRequests || '';
-            toggleModal('editBookingModal', true);
-        }
-        function openRescheduleModal(bookingId, pkgName, amount) {
-            document.getElementById('reschedBookingId').value = bookingId;
-            document.getElementById('refundBookingId').value = bookingId;
-            document.getElementById('refundAmountInput').value = amount;
-            document.getElementById('reschedMeta').innerText = pkgName + ' - ' + bookingId;
-            document.getElementById('refundAmtLabel').innerText = 'Full refund of RM' + Number(amount).toFixed(2);
-            toggleModal('rescheduleModal', true);
+        // Close a modal by clicking the dark background or pressing Esc
+        document.addEventListener('click', function (e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
+            }
+        });
+        function showTab(tab, el) {
+            document.querySelectorAll('.tab-item').forEach(function (t) { t.classList.remove('active'); });
+            el.classList.add('active');
+            document.querySelectorAll('.booking-card').forEach(function (card) {
+                card.style.display = (tab === 'all' || card.dataset.tab === tab) ? '' : 'none';
+            });
         }
     </script>
 </head>
@@ -75,7 +100,7 @@
                 <li><a href="<%= request.getContextPath() %>/CustomerDashboard">Dashboard</a></li>
                 <li><a href="<%= request.getContextPath() %>/BrowseToursForm">Browse Tours</a></li>
                 <li><a href="<%= request.getContextPath() %>/CBookingForm" class="active">My Bookings</a></li>
-                <li><a href="<%= request.getContextPath() %>/ReviewForm">Reviews &amp; Feedback</a></li>
+                <li><a href="<%= request.getContextPath() %>/ReviewForm">Reviews and Feedback</a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -94,82 +119,123 @@
     <main class="main-content">
         <header class="topbar">
             <h1>My Bookings</h1>
-            <p>Manage your bookings and look forward to your next adventure</p>
+            <p>Pay, change or cancel your tours</p>
         </header>
 
         <div class="content-area">
             <% if (request.getAttribute("statusMsg") != null) { %>
-                <div class="alert-banner alert-green"><%= escHtml(String.valueOf(request.getAttribute("statusMsg"))) %></div>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
             <% } %>
             <% if (request.getAttribute("errorMsg") != null) { %>
-                <div class="alert-banner alert-red"><%= escHtml(String.valueOf(request.getAttribute("errorMsg"))) %></div>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
             <%
                 List<Booking> bookings = (List<Booking>) request.getAttribute("bookings");
-                int totalCount = (bookings != null) ? bookings.size() : 1;
+                Map<String, String> paymentState = (Map<String, String>) request.getAttribute("paymentState");
+                Map<String, Refund> refundMap = (Map<String, Refund>) request.getAttribute("refundMap");
+                int upcoming = 0, completed = 0, closed = 0;
+                if (bookings != null) {
+                    for (Booking b : bookings) {
+                        String st = b.getStatus() != null ? b.getStatus().toUpperCase() : "";
+                        if ("PENDING".equals(st) || "CONFIRMED".equals(st)) upcoming++;
+                        else if ("COMPLETED".equals(st)) completed++;
+                        else closed++;
+                    }
+                }
             %>
 
             <div class="tabs">
-                <span class="tab-item active">All Bookings (<%= totalCount %>)</span>
-                <span class="tab-item">Upcoming</span>
-                <span class="tab-item">Completed</span>
-                <span class="tab-item">Cancelled/Closed</span>
+                <span class="tab-item active" onclick="showTab('all', this)">All (<%= bookings != null ? bookings.size() : 0 %>)</span>
+                <span class="tab-item" onclick="showTab('upcoming', this)">Upcoming (<%= upcoming %>)</span>
+                <span class="tab-item" onclick="showTab('completed', this)">Completed (<%= completed %>)</span>
+                <span class="tab-item" onclick="showTab('closed', this)">Cancelled (<%= closed %>)</span>
             </div>
 
             <%
                 if (bookings != null && !bookings.isEmpty()) {
                     for (Booking b : bookings) {
-                        String st = b.getStatus() != null ? b.getStatus() : "PENDING";
-                        String badgeClass = ("CONFIRMED".equalsIgnoreCase(st) || "COMPLETED".equalsIgnoreCase(st))
-                                ? "badge-confirmed" : ("CANCELLED".equalsIgnoreCase(st) ? "badge-cancelled" : "badge-pending");
-                        String pkgTitle = b.getPackageName() != null ? b.getPackageName() : b.getScheduleId();
+                        String st = b.getStatus() != null ? b.getStatus().toUpperCase() : "PENDING";
+                        String tab = ("PENDING".equals(st) || "CONFIRMED".equals(st)) ? "upcoming" : ("COMPLETED".equals(st) ? "completed" : "closed");
+                        String pay = paymentState != null ? paymentState.get(b.getBookingId()) : null;
+                        Refund refund = refundMap != null ? refundMap.get(b.getBookingId()) : null;
                         BigDecimal amt = b.getTotalPrice() != null ? b.getTotalPrice() : BigDecimal.ZERO;
+                        boolean upcomingTrip = "PENDING".equals(st) || "CONFIRMED".equals(st);
             %>
-                <div class="panel-card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-                    <div style="display:flex;gap:14px;align-items:center;">
-                        <div class="tour-img-box" style="width:120px;height:80px;">Tour Image</div>
+                <div class="panel-card booking-card" data-tab="<%= tab %>">
+                    <div class="booking-main">
+                        <div class="tour-img-box booking-thumb">Tour</div>
                         <div>
-                            <span class="badge <%= badgeClass %>"><%= escHtml(st) %></span>
-                            <h3 style="margin:4px 0;"><%= escHtml(pkgTitle) %></h3>
-                            <p style="font-size:12px;margin-top:6px;">
-                                <strong>Tour Date:</strong> <%= escHtml(String.valueOf(b.getTourDate() != null ? b.getTourDate() : b.getBookingDate())) %> &nbsp;|&nbsp;
-                                <strong>Booking Ref:</strong> <%= escHtml(b.getBookingId()) %> &nbsp;|&nbsp;
-                                <strong>Total Price:</strong> RM<%= escHtml(String.valueOf(amt)) %>
+                            <span class="badge <%= badge(st) %>"><%= label(st) %></span>
+                            <% if ("PENDING".equals(st) && "TO CHECK".equals(pay)) { %>
+                                <span class="badge badge-neutral">Receipt being checked</span>
+                            <% } else if ("PENDING".equals(st) && "NOT ACCEPTED".equals(pay)) { %>
+                                <span class="badge badge-cancelled">Receipt rejected, please upload again</span>
+                            <% } %>
+                            <% if (refund != null && "NEED BANK".equalsIgnoreCase(refund.getStatus())) { %>
+                                <span class="badge badge-pending">Refund needs your bank details</span>
+                            <% } %>
+                            <h3 style="margin:6px 0 4px;"><%= h(b.getPackageName()) %></h3>
+                            <p class="booking-meta">
+                                <span><strong>Tour date:</strong> <%= h(b.getTourDate()) %></span>
+                                <span><strong>Ref:</strong> <%= h(b.getBookingId()) %></span>
+                                <span><strong>People:</strong> <%= b.getNumberOfParticipants() %></span>
+                                <span><strong>Total:</strong> RM<%= money(amt) %></span>
                             </p>
                         </div>
                     </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <div class="booking-actions">
                         <button type="button" class="btn btn-secondary btn-sm"
-                                onclick="openEditModal('<%= escJs(b.getBookingId()) %>', <%= b.getNumberOfParticipants() %>, '<%= escJs(b.getHotelName()) %>', '<%= escJs(b.getPickupDetails()) %>', '<%= escJs(b.getSpecialRequests()) %>')">Details / Edit</button>
-                        <button type="button" class="btn btn-primary btn-sm"
-                                onclick="openPaymentModal('<%= escJs(b.getBookingId()) %>', '<%= escJs(pkgTitle) %>', '<%= escJs(String.valueOf(amt)) %>')">Pay Now</button>
-                        <button type="button" class="btn btn-secondary btn-sm"
-                                onclick="openRescheduleModal('<%= escJs(b.getBookingId()) %>', '<%= escJs(pkgTitle) %>', '<%= escJs(String.valueOf(amt)) %>')">New Date / Refund</button>
+                                data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                data-date="<%= h(b.getTourDate()) %>" data-pax="<%= b.getNumberOfParticipants() %>"
+                                data-amount="<%= money(amt) %>" data-status="<%= label(st) %>"
+                                data-hotel="<%= h(b.getHotelName()) %>" data-pickup="<%= h(b.getPickupDetails()) %>"
+                                data-req="<%= h(b.getSpecialRequests()) %>" data-booked="<%= h(b.getBookingDate()) %>"
+                                onclick="openCViewBooking(this)">View</button>
+                        <% if (upcomingTrip) { %>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                    data-pax="<%= b.getNumberOfParticipants() %>" data-status="<%= h(st) %>"
+                                    data-hotel="<%= h(b.getHotelName()) %>" data-pickup="<%= h(b.getPickupDetails()) %>"
+                                    data-req="<%= h(b.getSpecialRequests()) %>"
+                                    onclick="openCUpdateBooking(this)">Update</button>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                    data-schedule="<%= h(b.getScheduleId()) %>" data-pax="<%= b.getNumberOfParticipants() %>"
+                                    data-amount="<%= money(amt) %>" data-status="<%= h(st) %>"
+                                    onclick="openRescheduleRefund(this)"><%= "CONFIRMED".equals(st) ? "New Date / Refund" : "New Date" %></button>
+                        <% } %>
+                        <% if ("PENDING".equals(st) && !"TO CHECK".equals(pay)) { %>
+                            <button type="button" class="btn btn-danger btn-sm"
+                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                    onclick="openCancelBooking(this)">Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm"
+                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>" data-amount="<%= money(amt) %>"
+                                    onclick="openPayNow(this)">Pay Now</button>
+                        <% } %>
+                        <% if ("COMPLETED".equals(st)) { %>
+                            <a href="<%= request.getContextPath() %>/reviews" class="btn btn-primary btn-sm">Write a Review</a>
+                        <% } %>
+                        <% if (refund != null) { %>
+                            <button type="button" class="btn <%= "NEED BANK".equalsIgnoreCase(refund.getStatus()) ? "btn-primary" : "btn-secondary" %> btn-sm"
+                                    data-id="<%= h(b.getBookingId()) %>" data-pkg="<%= h(b.getPackageName()) %>"
+                                    data-refund="<%= h(refund.getRefundId()) %>" data-amount="<%= money(refund.getAmount()) %>"
+                                    data-status="<%= h(refund.getStatus() != null ? refund.getStatus().toUpperCase() : "") %>"
+                                    data-reason="<%= h(refund.getReason()) %>" data-requested="<%= h(refund.getRequestedDate()) %>"
+                                    data-bank="<%= h(refund.getBankName()) %>" data-holder="<%= h(refund.getAccountHolder()) %>"
+                                    data-acct="<%= h(refund.getAccountNumber()) %>"
+                                    onclick="openRefundReceipt(this)">View Refund</button>
+                        <% } %>
                     </div>
                 </div>
             <%
                     }
                 } else {
             %>
-                <div class="panel-card" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-                    <div style="display:flex;gap:14px;align-items:center;">
-                        <div class="tour-img-box" style="width:120px;height:80px;">Tour Image</div>
-                        <div>
-                            <span class="badge badge-pending">Pending</span>
-                            <h3 style="margin:4px 0;">Kuala Lumpur City Highlights</h3>
-                            <p style="font-size:12px;margin-top:6px;">
-                                <strong>Tour Date:</strong> 8 Dec 2026 &nbsp;|&nbsp;
-                                <strong>Booking Ref:</strong> ADD2765 &nbsp;|&nbsp;
-                                <strong>Total Price:</strong> RM700.00
-                            </p>
-                        </div>
-                    </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openEditModal('ADD2765', 2, 'Shangri-La Kuala Lumpur', 'Hotel Lobby', 'None')">Details / Edit</button>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="openPaymentModal('ADD2765', 'Kuala Lumpur City Highlights', '700.00')">Pay Now</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="openRescheduleModal('ADD2765', 'Kuala Lumpur City Highlights', '700.00')">New Date / Refund</button>
-                    </div>
+                <div class="panel-card empty-state">
+                    <h3>No bookings yet</h3>
+                    <p class="muted">When you book a tour, it will show up here.</p>
+                    <a href="<%= request.getContextPath() %>/browse-tours" class="btn btn-primary" style="margin-top:12px;">Browse Tours</a>
                 </div>
             <%
                 }
@@ -178,90 +244,11 @@
     </main>
 </div>
 
-<div id="paymentModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Complete Payment</h3>
-        <p id="payBookingRefLabel" style="font-size:12px;color:#6b7280;">Booking Ref: ADD2765</p>
-        <div class="panel-card" style="background:#f9fafb;padding:12px;margin:10px 0;">
-            <strong>Tour Package:</strong> <span id="payPkgLabel">Kuala Lumpur City Highlights</span> &nbsp;|&nbsp;
-            <strong>Payable:</strong> <strong id="payAmountLabel" style="color:#1e5641;">RM700.00</strong>
-        </div>
-        <form action="<%= request.getContextPath() %>/PaymentForm" method="post">
-            <input type="hidden" name="action" value="uploadReceipt">
-            <input type="hidden" name="bookingId" id="payBookingId" value="ADD2765">
-            <input type="hidden" name="amount" id="payAmountInput" value="700.00">
-            <div class="form-group">
-                <label>Receipt File Name / Reference*</label>
-                <input type="text" name="filePath" class="form-control" placeholder="e.g. receipts/transfer.jpg" required>
-            </div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('paymentModal', false)">Cancel</button>
-                <button type="submit" class="btn btn-primary">Submit Payment Proof</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="editBookingModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Booking Details &amp; Edit</h3>
-        <form action="<%= request.getContextPath() %>/CBookingForm" method="post">
-            <input type="hidden" name="action" value="updateDetails">
-            <input type="hidden" name="bookingId" id="editBookingId" value="ADD2765">
-            <div class="form-group"><label>Num of Pax*</label><input type="number" name="pax" id="editPax" class="form-control" value="2" min="1" required></div>
-            <div class="form-group"><label>Hotel Name*</label><input type="text" name="hotelName" id="editHotelName" class="form-control" required></div>
-            <div class="form-group"><label>Pickup Details &amp; Address*</label><input type="text" name="pickupDetails" id="editPickupDetails" class="form-control" required></div>
-            <div class="form-group"><label>Special Requests</label><input type="text" name="specialRequests" id="editSpecialRequests" class="form-control"></div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('editBookingModal', false)">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Changes</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="rescheduleModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Choose a New Date or Refund</h3>
-        <p id="reschedMeta" style="font-size:12px;color:#6b7280;">Kuala Lumpur City Highlights Tour - ADD2765</p>
-        <form action="<%= request.getContextPath() %>/CBookingForm" method="post" style="margin:12px 0;">
-            <input type="hidden" name="action" value="reschedule">
-            <input type="hidden" name="bookingId" id="reschedBookingId" value="ADD2765">
-            <div class="form-group">
-                <label>Move to a new schedule date</label>
-                <select name="newScheduleId" class="form-control" style="margin-top:6px;">
-                <%
-                    List<Schedule> scheds = (List<Schedule>) request.getAttribute("schedules");
-                    if (scheds != null && !scheds.isEmpty()) {
-                        for (Schedule sc : scheds) {
-                %>
-                    <option value="<%= escHtml(sc.getScheduleId()) %>"><%= escHtml(String.valueOf(sc.getTourDate())) %> (<%= escHtml(sc.getPackageName()) %>)</option>
-                <%
-                        }
-                    } else {
-                %>
-                    <option value="SCH001">21 July 2026 - Port Dickson Beach Escape</option>
-                <%
-                    }
-                %>
-                </select>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">Confirm New Date</button>
-        </form>
-        <hr style="margin:12px 0;border:none;border-top:1px solid #e5e7eb;">
-        <form action="<%= request.getContextPath() %>/CBookingForm" method="post">
-            <input type="hidden" name="action" value="requestRefund">
-            <input type="hidden" name="bookingId" id="refundBookingId" value="ADD2765">
-            <input type="hidden" name="amount" id="refundAmountInput" value="700.00">
-            <div class="form-group">
-                <label id="refundAmtLabel">Full refund of RM700.00</label>
-            </div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('rescheduleModal', false)">Close</button>
-                <button type="submit" class="btn btn-danger">Request Refund</button>
-            </div>
-        </form>
-    </div>
-</div>
+<jsp:include page="/MyBooking/CViewBookingForm.jsp" />
+<jsp:include page="/MyBooking/CUpdateBookingForm.jsp" />
+<jsp:include page="/MyBooking/CancelBookingForm.jsp" />
+<jsp:include page="/MyBooking/PayNowForm.jsp" />
+<jsp:include page="/MyBooking/RescheduleRefundForm.jsp" />
+<jsp:include page="/MyBooking/ViewRefundReceipt.jsp" />
 </body>
 </html>

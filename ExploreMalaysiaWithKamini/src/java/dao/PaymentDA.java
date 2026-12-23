@@ -39,18 +39,48 @@ public class PaymentDA {
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Payment p = new Payment();
-                p.setPaymentId(rs.getString("PAYMENT_ID"));
-                p.setBookingId(rs.getString("BOOKING_ID"));
-                p.setAdminId(rs.getString("ADMIN_ID"));
-                p.setAmount(rs.getBigDecimal("AMOUNT"));
-                p.setAmountReceived(rs.getBigDecimal("AMOUNT_RECEIVED"));
-                p.setStatus(rs.getString("STATUS"));
-                p.setRejectionReason(rs.getString("REJECTION_REASON"));
-                list.add(p);
+                list.add(mapRow(rs));
             }
         }
         return list;
+    }
+
+    /** Returns null if not found. */
+    public Payment findById(String paymentId) throws SQLException {
+        String sql = "SELECT * FROM PAYMENT WHERE PAYMENT_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, paymentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    /** All payments made for one booking. */
+    public List<Payment> findByBooking(String bookingId) throws SQLException {
+        String sql = "SELECT * FROM PAYMENT WHERE BOOKING_ID = ?";
+        List<Payment> list = new ArrayList<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    /** The approved payment for a booking, or null if it was never paid. */
+    public Payment findApprovedByBooking(String bookingId) throws SQLException {
+        for (Payment p : findByBooking(bookingId)) {
+            if ("APPROVED".equalsIgnoreCase(p.getStatus())) {
+                return p;
+            }
+        }
+        return null;
     }
 
     public boolean verifyPayment(String paymentId, String adminId, String status, String reason) throws SQLException {
@@ -64,5 +94,17 @@ public class PaymentDA {
             ps.setString(5, paymentId);
             return ps.executeUpdate() > 0;
         }
+    }
+
+    private Payment mapRow(ResultSet rs) throws SQLException {
+        Payment p = new Payment();
+        p.setPaymentId(rs.getString("PAYMENT_ID"));
+        p.setBookingId(rs.getString("BOOKING_ID"));
+        p.setAdminId(rs.getString("ADMIN_ID"));
+        p.setAmount(rs.getBigDecimal("AMOUNT"));
+        p.setAmountReceived(rs.getBigDecimal("AMOUNT_RECEIVED"));
+        p.setStatus(rs.getString("STATUS"));
+        p.setRejectionReason(rs.getString("REJECTION_REASON"));
+        return p;
     }
 }

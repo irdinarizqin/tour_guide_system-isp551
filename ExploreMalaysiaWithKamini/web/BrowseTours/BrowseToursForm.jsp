@@ -5,20 +5,48 @@
 --%>
 
 <%@page import="model.TourPackage"%>
-<%@page import="model.Schedule"%>
 <%@page import="java.util.List"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
-    private String escJs(String val) {
-        if (val == null) return "";
-        return val
-            .replace("\\", "\\\\")
-            .replace("'", "\\'")
-            .replace("\r\n", "\\n")
-            .replace("\n", "\\n")
-            .replace("\r", "\\n");
+    // Escapes text before it is written into the page, so names with < > & ' " display safely
+    private String h(Object o) {
+        if (o == null) return "";
+        String s = o.toString();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            switch (ch) {
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '&': sb.append("&amp;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(ch);
+            }
+        }
+        return sb.toString();
     }
 
+    private String money(java.math.BigDecimal amount) {
+        return amount == null ? "0.00" : String.format("%,.2f", amount);
+    }
+
+    private String badge(String status) {
+        String s = status == null ? "" : status.toUpperCase();
+        if (s.equals("CONFIRMED") || s.equals("COMPLETED") || s.equals("ACTIVE") || s.equals("APPROVED")) return "badge-confirmed";
+        if (s.equals("CANCELLED") || s.equals("REJECTED") || s.equals("NOT ACCEPTED") || s.equals("INACTIVE")) return "badge-cancelled";
+        return "badge-pending";
+    }
+
+    private String label(String status) {
+        if (status == null || status.isEmpty()) return "";
+        String s = status.toUpperCase();
+        if (s.equals("TO CHECK")) return "Waiting for check";
+        if (s.equals("NOT ACCEPTED")) return "Rejected";
+        if (s.equals("NEED BANK")) return "Needs bank details";
+        String lower = s.toLowerCase();
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
     private String escHtml(String val) {
         if (val == null) return "";
         return val
@@ -29,37 +57,45 @@
             .replace("'", "&#39;");
     }
 %>
+<%
+    String[] CATEGORIES = {"Nature & Adventure", "Beach & Island", "City & Sightseeing", "Cultural & Heritage"};
+    String selCategory = request.getAttribute("category") != null ? request.getAttribute("category").toString() : "";
+    String selSort = request.getAttribute("sort") != null ? request.getAttribute("sort").toString() : "NEWEST";
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Browse Tours - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
-        let unitPrice = 350;
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
-        function openDetails(title, loc, price, dur, desc, itin) {
-            document.getElementById('dTitle').innerText = title;
-            document.getElementById('dLoc').innerText = loc;
-            document.getElementById('dPrice').innerText = 'RM' + Number(price).toFixed(2);
-            document.getElementById('dDur').innerText = dur;
-            document.getElementById('dDesc').innerText = desc;
-            document.getElementById('dItin').innerText = itin;
+        // Close a modal by clicking the dark background or pressing Esc
+        document.addEventListener('click', function (e) {
+            if (e.target.classList && e.target.classList.contains('modal-overlay')) {
+                e.target.style.display = 'none';
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
+            }
+        });
+        let currentTour = null;
+        function openTourDetails(btn) {
+            const d = btn.dataset;
+            currentTour = btn;
+            document.getElementById('tdTitle').innerText = d.name;
+            document.getElementById('tdLoc').innerText = d.dest;
+            document.getElementById('tdPrice').innerText = 'RM' + Number(d.price).toFixed(2) + ' per person';
+            document.getElementById('tdDur').innerText = d.dur;
+            document.getElementById('tdCat').innerText = d.cat;
+            document.getElementById('tdDesc').innerText = d.desc;
+            document.getElementById('tdItin').innerText = d.itin;
             toggleModal('tourDetailsModal', true);
-        }
-        function openBook(title, price) {
-            unitPrice = Number(price);
-            document.getElementById('bUnitPrice').value = unitPrice;
-            document.getElementById('bTourName').innerText = 'Tour: ' + title;
-            document.getElementById('bPax').value = 2;
-            updateTotal();
-            toggleModal('bookModal', true);
-        }
-        function updateTotal() {
-            const pax = parseInt(document.getElementById('bPax').value || 1, 10);
-            document.getElementById('bTotal').innerText = 'RM' + (unitPrice * pax).toFixed(2);
         }
     </script>
 </head>
@@ -72,7 +108,7 @@
                 <li><a href="<%= request.getContextPath() %>/CustomerDashboard">Dashboard</a></li>
                 <li><a href="<%= request.getContextPath() %>/BrowseToursForm" class="active">Browse Tours</a></li>
                 <li><a href="<%= request.getContextPath() %>/CBookingForm">My Bookings</a></li>
-                <li><a href="<%= request.getContextPath() %>/ReviewForm">Reviews &amp; Feedback</a></li>
+                <li><a href="<%= request.getContextPath() %>/ReviewForm">Reviews and Feedback</a></li>
             </ul>
         </div>
         <div class="sidebar-footer">
@@ -95,15 +131,28 @@
         </header>
 
         <div class="content-area">
-            <form class="panel-card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;" action="<%= request.getContextPath() %>/BrowseToursForm" method="get">
-                <input type="text" name="search" value="<%= escHtml(request.getParameter("search")) %>" class="form-control" style="flex:1;min-width:220px;" placeholder="Search destinations or tour name...">
+            <% if (request.getAttribute("statusMsg") != null) { %>
+                <div class="alert-banner alert-green"><%= h(request.getAttribute("statusMsg")) %></div>
+            <% } %>
+            <% if (request.getAttribute("errorMsg") != null) { %>
+                <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
+            <% } %>
+
+            <form class="panel-card filter-bar" action="<%= request.getContextPath() %>/browse-tours" method="get">
+                <input type="text" name="search" class="form-control" style="flex:1;min-width:220px;" placeholder="Search destinations or tour name" value="<%= h(request.getAttribute("search")) %>">
+                <select name="category" class="form-control" style="max-width:200px;">
+                    <option value="">All categories</option>
+                    <% for (String c : CATEGORIES) { %>
+                        <option value="<%= h(c) %>" <%= c.equalsIgnoreCase(selCategory) ? "selected" : "" %>><%= h(c) %></option>
+                    <% } %>
+                </select>
                 <select name="sort" class="form-control" style="max-width:180px;">
-                    <option value="NEWEST" <%= "NEWEST".equals(request.getParameter("sort")) ? "selected" : "" %>>Latest Added</option>
-                    <option value="PRICE_ASC" <%= "PRICE_ASC".equals(request.getParameter("sort")) ? "selected" : "" %>>Price: Low to High</option>
-                    <option value="PRICE_DESC" <%= "PRICE_DESC".equals(request.getParameter("sort")) ? "selected" : "" %>>Price: High to Low</option>
+                    <option value="NEWEST" <%= "NEWEST".equals(selSort) ? "selected" : "" %>>Latest added</option>
+                    <option value="PRICE_ASC" <%= "PRICE_ASC".equals(selSort) ? "selected" : "" %>>Price: low to high</option>
+                    <option value="PRICE_DESC" <%= "PRICE_DESC".equals(selSort) ? "selected" : "" %>>Price: high to low</option>
                 </select>
                 <button type="submit" class="btn btn-primary">Search</button>
-                <a href="<%= request.getContextPath() %>/BrowseToursForm" class="btn btn-secondary">Clear Filters</a>
+                <a href="<%= request.getContextPath() %>/browse-tours" class="btn btn-secondary">Clear</a>
             </form>
 
             <div class="tours-grid">
@@ -111,23 +160,29 @@
                 List<TourPackage> pkgs = (List<TourPackage>) request.getAttribute("packages");
                 if (pkgs != null && !pkgs.isEmpty()) {
                     for (TourPackage p : pkgs) {
+                        String price = p.getPrice() != null ? p.getPrice().toPlainString() : "0";
             %>
                 <div class="tour-card">
                     <div>
-                        <div class="tour-img-box"><%= escHtml(p.getCategory()) %></div>
+                        <div class="tour-img-box"><%= h(p.getCategory()) %></div>
                         <div class="tour-body">
-                            <h3><%= escHtml(p.getTourName()) %></h3>
-                            <p style="font-size:12px;color:#6b7280;margin-bottom:8px;"><%= escHtml(p.getDestination()) %></p>
-                            <p style="font-size:13px;"><%= escHtml(p.getDescription()) %></p>
+                            <h3><%= h(p.getTourName()) %></h3>
+                            <p class="muted small" style="margin-bottom:8px;"><%= h(p.getDestination()) %> &middot; <%= h(p.getDuration()) %></p>
+                            <p style="font-size:13px;"><%= h(p.getDescription()) %></p>
                         </div>
                     </div>
                     <div class="tour-footer">
-                        <div><span style="font-size:11px;color:#6b7280;">FROM</span><br><strong>RM<%= escHtml(String.valueOf(p.getPrice())) %>/pax</strong></div>
+                        <div><span class="muted small">From</span><br><strong>RM<%= money(p.getPrice()) %>/pax</strong></div>
                         <div>
                             <button type="button" class="btn btn-secondary btn-sm"
-                                    onclick="openDetails('<%= escJs(p.getTourName()) %>','<%= escJs(p.getDestination()) %>','<%= escJs(String.valueOf(p.getPrice())) %>','<%= escJs(p.getDuration()) %>','<%= escJs(p.getDescription()) %>','<%= escJs(p.getItinerary()) %>')">Details</button>
+                                    data-id="<%= h(p.getPackageId()) %>" data-name="<%= h(p.getTourName()) %>"
+                                    data-dest="<%= h(p.getDestination()) %>" data-price="<%= price %>"
+                                    data-dur="<%= h(p.getDuration()) %>" data-cat="<%= h(p.getCategory()) %>"
+                                    data-desc="<%= h(p.getDescription()) %>" data-itin="<%= h(p.getItinerary()) %>"
+                                    onclick="openTourDetails(this)">Details</button>
                             <button type="button" class="btn btn-primary btn-sm"
-                                    onclick="openBook('<%= escJs(p.getTourName()) %>','<%= escJs(String.valueOf(p.getPrice())) %>')">Book Now</button>
+                                    data-id="<%= h(p.getPackageId()) %>" data-name="<%= h(p.getTourName()) %>" data-price="<%= price %>"
+                                    onclick="openCheckDates(this)">Check Dates</button>
                         </div>
                     </div>
                 </div>
@@ -135,22 +190,9 @@
                     }
                 } else {
             %>
-                <div class="tour-card">
-                    <div>
-                        <div class="tour-img-box">Beach &amp; Island</div>
-                        <div class="tour-body">
-                            <h3>Port Dickson Beach Escape</h3>
-                            <p style="font-size:12px;color:#6b7280;margin-bottom:8px;">Port Dickson, Negeri Sembilan</p>
-                            <p style="font-size:13px;">Relax by the beach, enjoy swimming and seaside activities, and savour fresh seafood during a peaceful coastal getaway.</p>
-                        </div>
-                    </div>
-                    <div class="tour-footer">
-                        <div><span style="font-size:11px;color:#6b7280;">FROM</span><br><strong>RM320.00/pax</strong></div>
-                        <div>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="openDetails('Port Dickson Beach Escape','Port Dickson, Negeri Sembilan',320,'1 Day','Relax by the beach, enjoy swimming and seaside activities.','8:00 AM - Hotel Pickup\n9:00 AM - Blue Lagoon Beach\n2:00 PM - Seafood Lunch')">Details</button>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="openBook('Port Dickson Beach Escape',320)">Book Now</button>
-                        </div>
-                    </div>
+                <div class="panel-card empty-state">
+                    <h3>No tours match your search</h3>
+                    <p class="muted">Try another destination or clear the filters.</p>
                 </div>
             <%
                 }
@@ -162,77 +204,25 @@
 
 <div id="tourDetailsModal" class="modal-overlay">
     <div class="modal-box">
-        <div class="tour-img-box" style="margin-bottom:12px;">Tour Photo</div>
-        <h3 id="dTitle"></h3>
-        <p id="dLoc" style="font-size:12px;color:#6b7280;margin-bottom:10px;"></p>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
-            <div class="stat-card" style="padding:10px;margin:0;"><small>PRICE</small><br><strong id="dPrice"></strong></div>
-            <div class="stat-card" style="padding:10px;margin:0;"><small>DURATION</small><br><strong id="dDur"></strong></div>
-            <div class="stat-card" style="padding:10px;margin:0;"><small>RATING</small><br><strong>4.0 / 5</strong></div>
-        </div>
+        <h3 id="tdTitle"></h3>
+        <p id="tdLoc" class="muted"></p>
+        <dl class="detail-list">
+            <dt>Price</dt><dd id="tdPrice"></dd>
+            <dt>Duration</dt><dd id="tdDur"></dd>
+            <dt>Category</dt><dd id="tdCat"></dd>
+        </dl>
         <p><strong>Overview</strong></p>
-        <p id="dDesc" style="font-size:13px;margin-bottom:10px;"></p>
+        <p id="tdDesc" style="font-size:13px;margin-bottom:10px;"></p>
         <p><strong>Itinerary</strong></p>
-        <div id="dItin" class="panel-card" style="padding:10px;background:#f9fafb;white-space:pre-line;font-size:13px;"></div>
-        <div style="text-align:right;">
+        <div id="tdItin" class="text-box"></div>
+        <div class="modal-actions">
             <button type="button" class="btn btn-secondary" onclick="toggleModal('tourDetailsModal', false)">Close</button>
-            <button type="button" class="btn btn-primary" onclick="toggleModal('tourDetailsModal', false); openBook(document.getElementById('dTitle').innerText, unitPrice);">Book Now</button>
+            <button type="button" class="btn btn-primary" onclick="toggleModal('tourDetailsModal', false); openCheckDates(currentTour);">Check Dates</button>
         </div>
     </div>
 </div>
 
-<div id="bookModal" class="modal-overlay">
-    <div class="modal-box">
-        <h3>Confirm Your Booking</h3>
-        <p id="bTourName" style="font-size:13px;color:#1e5641;font-weight:600;margin-bottom:12px;"></p>
-        <form action="<%= request.getContextPath() %>/CBookingForm" method="post">
-            <input type="hidden" name="action" value="create">
-            <input type="hidden" name="unitPrice" id="bUnitPrice" value="350">
-            <div class="form-group">
-                <label>Select Schedule*</label>
-                <select name="scheduleId" class="form-control">
-                <%
-                    List<Schedule> scheds = (List<Schedule>) request.getAttribute("schedules");
-                    if (scheds != null && !scheds.isEmpty()) {
-                        for (Schedule sc : scheds) {
-                %>
-                    <option value="<%= escHtml(sc.getScheduleId()) %>"><%= escHtml(sc.getScheduleId()) %> — <%= escHtml(sc.getPackageName()) %> (<%= escHtml(String.valueOf(sc.getTourDate())) %>)</option>
-                <%
-                        }
-                    } else {
-                %>
-                    <option value="SCH001">SCH001 — 21 July 2026</option>
-                <%
-                    }
-                %>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>Num of Pax*</label>
-                <input type="number" name="pax" id="bPax" class="form-control" value="2" min="1" max="15" oninput="updateTotal()" required>
-            </div>
-            <div class="form-group">
-                <label>Hotel Name*</label>
-                <input type="text" name="hotelName" class="form-control" placeholder="E.g., Shangri-La Kuala Lumpur" required>
-            </div>
-            <div class="form-group">
-                <label>Pickup Details &amp; Address*</label>
-                <input type="text" name="pickupDetails" class="form-control" placeholder="Hotel Lobby" required>
-            </div>
-            <div class="form-group">
-                <label>Special Requests</label>
-                <input type="text" name="specialRequests" class="form-control" placeholder="Dietary restrictions, wheelchair access, child seats...">
-            </div>
-            <div style="background:#f3f4f6;padding:12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-                <span>Estimated Total</span>
-                <strong id="bTotal" style="font-size:18px;color:#1e5641;">RM700.00</strong>
-            </div>
-            <div style="text-align:right;">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('bookModal', false)">Cancel</button>
-                <button type="submit" class="btn btn-primary">Confirm &amp; Book</button>
-            </div>
-        </form>
-    </div>
-</div>
+<jsp:include page="/BrowseTours/CheckDateAvailabilityForm.jsp" />
+<jsp:include page="/BrowseTours/AddBookingForm.jsp" />
 </body>
 </html>

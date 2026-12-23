@@ -12,6 +12,11 @@ import java.util.*;
 
 public class RefundDA {
 
+    /** Refund statuses used by the system. */
+    public static final String NEED_BANK = "NEED BANK";   // created by admin cancellation, customer must add bank details
+    public static final String PENDING = "PENDING";       // bank details received, waiting for Kamini to transfer
+    public static final String APPROVED = "APPROVED";     // transferred
+
     public String insertRefund(Refund r) throws SQLException {
         if (r.getRefundId() == null || r.getRefundId().isEmpty()) {
             r.setRefundId("RFD" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
@@ -48,25 +53,67 @@ public class RefundDA {
              PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                Refund r = new Refund();
-                r.setRefundId(rs.getString("REFUND_ID"));
-                r.setBookingId(rs.getString("BOOKING_ID"));
-                r.setPaymentId(rs.getString("PAYMENT_ID"));
-                r.setAmount(rs.getBigDecimal("AMOUNT"));
-                r.setPercentage(rs.getInt("PERCENTAGE"));
-                r.setReason(rs.getString("REASON"));
-                r.setStatus(rs.getString("STATUS"));
-                r.setBankName(rs.getString("BANK_NAME"));
-                r.setAccountHolder(rs.getString("ACCOUNT_HOLDER"));
-                r.setAccountNumber(rs.getString("ACCOUNT_NUMBER"));
-                list.add(r);
+                list.add(mapRow(rs));
             }
         }
         return list;
     }
 
+    /** Returns null if not found. */
+    public Refund findById(String refundId) throws SQLException {
+        String sql = "SELECT * FROM REFUND WHERE REFUND_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, refundId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    /** Refunds for one customer's bookings, keyed by booking ID. */
+    public Map<String, Refund> findByCustomer(String customerId) throws SQLException {
+        String sql = "SELECT r.* FROM REFUND r JOIN BOOKING b ON r.BOOKING_ID = b.BOOKING_ID WHERE b.CUSTOMER_ID = ?";
+        Map<String, Refund> map = new HashMap<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, customerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Refund r = mapRow(rs);
+                    map.put(r.getBookingId(), r);
+                }
+            }
+        }
+        return map;
+    }
+
+    public boolean existsForBooking(String bookingId) throws SQLException {
+        String sql = "SELECT 1 FROM REFUND WHERE BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /** UpdateBankDetails: saves the customer's bank details and marks the refund ready to transfer. */
+    public boolean updateBankDetails(String refundId, String bankName, String accountHolder, String accountNumber) throws SQLException {
+        String sql = "UPDATE REFUND SET BANK_NAME=?, ACCOUNT_HOLDER=?, ACCOUNT_NUMBER=?, STATUS='" + PENDING + "' WHERE REFUND_ID=?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, bankName);
+            ps.setString(2, accountHolder);
+            ps.setString(3, accountNumber);
+            ps.setString(4, refundId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public boolean completeRefund(String refundId, String transferRef) throws SQLException {
-        String sql = "UPDATE REFUND SET STATUS='APPROVED', TRANSFER_REFERENCE=?, TRANSFERRED_DATE=CURRENT_DATE WHERE REFUND_ID=?";
+        String sql = "UPDATE REFUND SET STATUS='" + APPROVED + "', TRANSFER_REFERENCE=?, TRANSFERRED_DATE=CURRENT_DATE WHERE REFUND_ID=?";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, transferRef);
@@ -74,5 +121,21 @@ public class RefundDA {
             return ps.executeUpdate() > 0;
         }
     }
-}
 
+    private Refund mapRow(ResultSet rs) throws SQLException {
+        Refund r = new Refund();
+        r.setRefundId(rs.getString("REFUND_ID"));
+        r.setBookingId(rs.getString("BOOKING_ID"));
+        r.setPaymentId(rs.getString("PAYMENT_ID"));
+        r.setAmount(rs.getBigDecimal("AMOUNT"));
+        r.setPercentage(rs.getInt("PERCENTAGE"));
+        r.setReason(rs.getString("REASON"));
+        r.setStatus(rs.getString("STATUS"));
+        r.setBankName(rs.getString("BANK_NAME"));
+        r.setAccountHolder(rs.getString("ACCOUNT_HOLDER"));
+        r.setAccountNumber(rs.getString("ACCOUNT_NUMBER"));
+        java.sql.Date rd = rs.getDate("REQUESTED_DATE");
+        if (rd != null) r.setRequestedDate(rd.toLocalDate());
+        return r;
+    }
+}

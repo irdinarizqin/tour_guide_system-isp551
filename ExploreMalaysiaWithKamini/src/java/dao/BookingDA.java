@@ -5,6 +5,7 @@
  */
 package dao;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -18,6 +19,13 @@ import java.util.Random;
 import model.Booking;
 
 public class BookingDA {
+
+    private static final String DETAIL_SQL =
+            "SELECT b.*, c.NAME AS CUST_NAME, p.TOUR_NAME, s.TOUR_DATE "
+          + "FROM BOOKING b "
+          + "JOIN CUSTOMER c ON b.CUSTOMER_ID = c.ACCOUNT_ID "
+          + "JOIN SCHEDULE s ON b.SCHEDULE_ID = s.SCHEDULE_ID "
+          + "JOIN TOUR_PACKAGE p ON s.PACKAGE_ID = p.PACKAGE_ID ";
 
     public String insertBooking(Booking b) throws SQLException {
         if (b.getBookingId() == null || b.getBookingId().isEmpty()) {
@@ -51,49 +59,48 @@ public class BookingDA {
         }
     }
 
+    /** All bookings (customerId = null) or one customer's bookings, newest first. */
     public List<Booking> findBookingsWithDetails(String customerId) throws SQLException {
-        StringBuilder sql = new StringBuilder(
-            "SELECT b.*, c.NAME AS CUST_NAME, p.TOUR_NAME, s.TOUR_DATE "
-          + "FROM BOOKING b "
-          + "JOIN CUSTOMER c ON b.CUSTOMER_ID = c.ACCOUNT_ID "
-          + "JOIN SCHEDULE s ON b.SCHEDULE_ID = s.SCHEDULE_ID "
-          + "JOIN TOUR_PACKAGE p ON s.PACKAGE_ID = p.PACKAGE_ID "
-        );
         boolean filter = (customerId != null && !customerId.isEmpty());
-        if (filter) {
-            sql.append("WHERE b.CUSTOMER_ID = ? ");
-        }
-        sql.append("ORDER BY b.BOOKING_DATE DESC");
+        String sql = DETAIL_SQL + (filter ? "WHERE b.CUSTOMER_ID = ? " : "") + "ORDER BY b.BOOKING_DATE DESC";
 
         List<Booking> list = new ArrayList<>();
         try (Connection c = DBConnection.getConnection();
-             PreparedStatement ps = c.prepareStatement(sql.toString())) {
+             PreparedStatement ps = c.prepareStatement(sql)) {
             if (filter) {
                 ps.setString(1, customerId);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Booking b = new Booking();
-                    b.setBookingId(rs.getString("BOOKING_ID"));
-                    b.setCustomerId(rs.getString("CUSTOMER_ID"));
-                    b.setCustomerName(rs.getString("CUST_NAME"));
-                    b.setPackageName(rs.getString("TOUR_NAME"));
-                    java.sql.Date td = rs.getDate("TOUR_DATE");
-                    if (td != null) {
-                        b.setTourDate(td.toLocalDate());
-                    }
-                    b.setScheduleId(rs.getString("SCHEDULE_ID"));
-                    b.setStatus(rs.getString("STATUS"));
-                    b.setNumberOfParticipants(rs.getInt("NUMBER_OF_PARTICIPANTS"));
-                    b.setPickupDetails(rs.getString("PICKUP_DETAILS"));
-                    b.setHotelName(rs.getString("HOTEL_NAME"));
-                    b.setSpecialRequests(rs.getString("SPECIAL_REQUESTS"));
-                    b.setTotalPrice(rs.getBigDecimal("TOTAL_PRICE"));
-                    java.sql.Date bd = rs.getDate("BOOKING_DATE");
-                    if (bd != null) {
-                        b.setBookingDate(bd.toLocalDate());
-                    }
-                    list.add(b);
+                    list.add(mapRow(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    /** One booking with customer name, package name and tour date. Returns null if not found. */
+    public Booking findById(String bookingId) throws SQLException {
+        String sql = DETAIL_SQL + "WHERE b.BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
+    /** Bookings on one schedule that are not cancelled (used when a tour date is cancelled). */
+    public List<Booking> findActiveBySchedule(String scheduleId) throws SQLException {
+        String sql = DETAIL_SQL + "WHERE b.SCHEDULE_ID = ? AND UPPER(b.STATUS) IN ('PENDING', 'CONFIRMED')";
+        List<Booking> list = new ArrayList<>();
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, scheduleId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
                 }
             }
         }
@@ -110,6 +117,34 @@ public class BookingDA {
         }
     }
 
+    /** UpdateBookingForm: participants, hotel, pickup and requests, with the recalculated total. */
+    public boolean updateDetails(String bookingId, int pax, String hotelName, String pickupDetails,
+                                 String specialRequests, BigDecimal totalPrice) throws SQLException {
+        String sql = "UPDATE BOOKING SET NUMBER_OF_PARTICIPANTS = ?, HOTEL_NAME = ?, PICKUP_DETAILS = ?, "
+                   + "SPECIAL_REQUESTS = ?, TOTAL_PRICE = ? WHERE BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, pax);
+            ps.setString(2, hotelName);
+            ps.setString(3, pickupDetails);
+            ps.setString(4, specialRequests);
+            ps.setBigDecimal(5, totalPrice);
+            ps.setString(6, bookingId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
+    /** Moves a booking to another schedule (reschedule). */
+    public boolean updateSchedule(String bookingId, String newScheduleId) throws SQLException {
+        String sql = "UPDATE BOOKING SET SCHEDULE_ID = ? WHERE BOOKING_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, newScheduleId);
+            ps.setString(2, bookingId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public boolean cancelBooking(String bookingId, String by, String reason, String note) throws SQLException {
         String sql = "UPDATE BOOKING SET STATUS = 'CANCELLED', CANCELLED_BY = ?, CANCELLATION_REASON = ?, CANCELLATION_NOTE = ?, CANCELLED_DATE = CURRENT_DATE WHERE BOOKING_ID = ?";
         try (Connection c = DBConnection.getConnection();
@@ -120,5 +155,29 @@ public class BookingDA {
             ps.setString(4, bookingId);
             return ps.executeUpdate() > 0;
         }
+    }
+
+    private Booking mapRow(ResultSet rs) throws SQLException {
+        Booking b = new Booking();
+        b.setBookingId(rs.getString("BOOKING_ID"));
+        b.setCustomerId(rs.getString("CUSTOMER_ID"));
+        b.setCustomerName(rs.getString("CUST_NAME"));
+        b.setPackageName(rs.getString("TOUR_NAME"));
+        java.sql.Date td = rs.getDate("TOUR_DATE");
+        if (td != null) {
+            b.setTourDate(td.toLocalDate());
+        }
+        b.setScheduleId(rs.getString("SCHEDULE_ID"));
+        b.setStatus(rs.getString("STATUS"));
+        b.setNumberOfParticipants(rs.getInt("NUMBER_OF_PARTICIPANTS"));
+        b.setPickupDetails(rs.getString("PICKUP_DETAILS"));
+        b.setHotelName(rs.getString("HOTEL_NAME"));
+        b.setSpecialRequests(rs.getString("SPECIAL_REQUESTS"));
+        b.setTotalPrice(rs.getBigDecimal("TOTAL_PRICE"));
+        java.sql.Date bd = rs.getDate("BOOKING_DATE");
+        if (bd != null) {
+            b.setBookingDate(bd.toLocalDate());
+        }
+        return b;
     }
 }

@@ -11,6 +11,10 @@ import java.util.*;
 
 public class TourPackageDA {
 
+    private static final String SELECT_SQL =
+            "SELECT PACKAGE_ID, TOUR_NAME, DESTINATION, DESCRIPTION, PRICE, DURATION, CATEGORY, ITINERARY, STATUS, IMAGE_URL "
+          + "FROM TOUR_PACKAGE WHERE DELETED_AT IS NULL ";
+
     public String insertPackage(TourPackage pkg) throws SQLException {
         if (pkg.getPackageId() == null || pkg.getPackageId().isEmpty()) {
             pkg.setPackageId("PKG" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
@@ -35,15 +39,12 @@ public class TourPackageDA {
     }
 
     public List<TourPackage> findPackages(String search, String category, String sort, boolean activeOnly) throws SQLException {
-        StringBuilder sql = new StringBuilder(
-            "SELECT PACKAGE_ID, TOUR_NAME, DESTINATION, DESCRIPTION, PRICE, DURATION, CATEGORY, ITINERARY, STATUS, IMAGE_URL "
-          + "FROM TOUR_PACKAGE WHERE DELETED_AT IS NULL "
-        );
+        StringBuilder sql = new StringBuilder(SELECT_SQL);
         List<Object> params = new ArrayList<>();
         if (activeOnly) {
             sql.append("AND UPPER(STATUS) = 'ACTIVE' ");
         }
-        if (search != null && !search.isEmpty()) {
+        if (search != null && !search.trim().isEmpty()) {
             sql.append("AND (LOWER(TOUR_NAME) LIKE ? OR LOWER(DESTINATION) LIKE ? OR LOWER(DESCRIPTION) LIKE ?) ");
             String p = "%" + search.trim().toLowerCase() + "%";
             params.add(p);
@@ -70,28 +71,28 @@ public class TourPackageDA {
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    TourPackage p = new TourPackage();
-                    p.setPackageId(rs.getString("PACKAGE_ID"));
-                    p.setTourName(rs.getString("TOUR_NAME"));
-                    p.setDestination(rs.getString("DESTINATION"));
-                    p.setDescription(rs.getString("DESCRIPTION"));
-                    p.setPrice(rs.getBigDecimal("PRICE"));
-                    p.setDuration(rs.getString("DURATION"));
-                    p.setCategory(rs.getString("CATEGORY"));
-                    p.setItinerary(rs.getString("ITINERARY"));
-                    p.setStatus(rs.getString("STATUS"));
-                    p.setImageURL(rs.getString("IMAGE_URL"));
-                    list.add(p);
+                    list.add(mapRow(rs));
                 }
             }
         }
         return list;
     }
 
+    /** Returns null if not found or deleted. */
+    public TourPackage findById(String packageId) throws SQLException {
+        String sql = SELECT_SQL + "AND PACKAGE_ID = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, packageId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? mapRow(rs) : null;
+            }
+        }
+    }
+
     public boolean updatePackage(TourPackage pkg) throws SQLException {
         String sql = "UPDATE TOUR_PACKAGE SET TOUR_NAME=?, DESTINATION=?, DESCRIPTION=?, PRICE=?, "
-                   + "DURATION=?, CATEGORY=?, ITINERARY=?, STATUS=?, IMAGE_URL=? "
-                   + "WHERE PACKAGE_ID=? AND DELETED_AT IS NULL";
+                   + "DURATION=?, CATEGORY=?, ITINERARY=?, STATUS=? WHERE PACKAGE_ID=? AND DELETED_AT IS NULL";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, pkg.getTourName());
@@ -102,8 +103,7 @@ public class TourPackageDA {
             ps.setString(6, pkg.getCategory());
             ps.setString(7, pkg.getItinerary());
             ps.setString(8, pkg.getStatus());
-            ps.setString(9, pkg.getImageURL());
-            ps.setString(10, pkg.getPackageId());
+            ps.setString(9, pkg.getPackageId());
             return ps.executeUpdate() > 0;
         }
     }
@@ -126,5 +126,20 @@ public class TourPackageDA {
             ps.setString(1, packageId);
             return ps.executeUpdate() > 0;
         }
+    }
+
+    private TourPackage mapRow(ResultSet rs) throws SQLException {
+        TourPackage p = new TourPackage();
+        p.setPackageId(rs.getString("PACKAGE_ID"));
+        p.setTourName(rs.getString("TOUR_NAME"));
+        p.setDestination(rs.getString("DESTINATION"));
+        p.setDescription(rs.getString("DESCRIPTION"));
+        p.setPrice(rs.getBigDecimal("PRICE"));
+        p.setDuration(rs.getString("DURATION"));
+        p.setCategory(rs.getString("CATEGORY"));
+        p.setItinerary(rs.getString("ITINERARY"));
+        p.setStatus(rs.getString("STATUS"));
+        p.setImageURL(rs.getString("IMAGE_URL"));
+        return p;
     }
 }
