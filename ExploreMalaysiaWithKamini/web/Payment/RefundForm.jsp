@@ -67,6 +67,17 @@
     <title>Refunds - Explore Malaysia with Kamini</title>
     <link rel="stylesheet" href="<%= request.getContextPath() %>/style.css">
     <script>
+        function filterRefunds(group) {
+            let shown = 0;
+            document.querySelectorAll('.pay-card').forEach(function (c) {
+                const g = c.dataset.group;
+                const ok = group === 'ALL' || g === group;
+                c.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            });
+            document.getElementById('noRefunds').style.display = shown ? 'none' : '';
+        }
+        document.addEventListener('DOMContentLoaded', function () { filterRefunds('ALL'); });
         function toggleModal(id, show) {
             document.getElementById(id).style.display = show ? 'flex' : 'none';
         }
@@ -80,23 +91,6 @@
             if (e.key === 'Escape') {
                 document.querySelectorAll('.modal-overlay').forEach(function (m) { m.style.display = 'none'; });
             }
-        });
-        // Ensure the modal form posts to RefundController (/RefundForm) with action=process
-        document.addEventListener('DOMContentLoaded', function () {
-            const modal = document.getElementById('completeRefundModal');
-            if (!modal) return;
-            const form = modal.querySelector('form');
-            if (!form) return;
-            form.action = '<%= request.getContextPath() %>/RefundForm';
-            form.method = 'post';
-            let actionInput = form.querySelector('input[name="action"]');
-            if (!actionInput) {
-                actionInput = document.createElement('input');
-                actionInput.type = 'hidden';
-                actionInput.name = 'action';
-                form.appendChild(actionInput);
-            }
-            actionInput.value = 'process';
         });
     </script>
 </head>
@@ -147,56 +141,68 @@
                 <a href="<%= request.getContextPath() %>/RefundForm" class="tab-item active">Refunds</a>
             </div>
 
+            <div class="filter-bar">
+                <select class="form-control" style="width:240px;" onchange="filterRefunds(this.value)">
+                    <option value="ALL">All Refunds</option>
+                    <option value="NEED BANK">Waiting for Bank Details</option>
+                    <option value="PENDING">Ready to Transfer</option>
+                    <option value="APPROVED">Transferred</option>
+                </select>
+            </div>
             <div class="panel-card">
                 <table>
                     <thead>
                         <tr><th>Refund ID</th><th>Booking</th><th>Customer</th><th>Amount</th><th>Reason</th><th>Bank Details</th><th>Status</th><th>Action</th></tr>
                     </thead>
                     <tbody>
-                    <%
-                        List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
-                        Map<String, Booking> bookingMap = (Map<String, Booking>) request.getAttribute("bookingMap");
-                        if (refunds != null && !refunds.isEmpty()) {
-                            for (Refund r : refunds) {
-                                Booking b = bookingMap != null ? bookingMap.get(r.getBookingId()) : null;
-                                String st = r.getStatus() != null ? r.getStatus().toUpperCase() : "";
-                                boolean hasBank = r.getAccountNumber() != null && !r.getAccountNumber().isEmpty();
-                                String statusText = "APPROVED".equals(st) ? "Transferred" : ("PENDING".equals(st) ? "Ready to transfer" : label(st));
-                    %>
-                        <tr>
-                            <td><%= h(r.getRefundId()) %></td>
-                            <td><%= h(r.getBookingId()) %><div class="muted small"><%= b != null ? h(b.getPackageName()) : "" %></div></td>
-                            <td><%= b != null ? h(b.getCustomerName()) : "" %></td>
-                            <td>RM<%= money(r.getAmount()) %></td>
-                            <td><%= h(r.getReason()) %></td>
-                            <td>
-                                <% if (hasBank) { %>
-                                    <%= h(r.getBankName()) %><div class="muted small"><%= h(r.getAccountHolder()) %> - <%= h(r.getAccountNumber()) %></div>
-                                <% } else { %>
-                                    <span class="muted small">Waiting for customer</span>
-                                <% } %>
-                            </td>
-                            <td><span class="badge <%= "APPROVED".equals(st) ? "badge-confirmed" : "badge-pending" %>"><%= statusText %></span></td>
-                            <td>
-                                <% if ("PENDING".equals(st)) { %>
-                                    <button type="button" class="btn btn-primary btn-sm"
-                                            data-id="<%= h(r.getRefundId()) %>" data-booking="<%= h(r.getBookingId()) %>"
-                                            data-amount="<%= money(r.getAmount()) %>" data-bank="<%= h(r.getBankName()) %>"
-                                            data-holder="<%= h(r.getAccountHolder()) %>" data-acct="<%= h(r.getAccountNumber()) %>"
-                                            onclick="openCompleteRefund(this)">Complete</button>
-                                <% } else { %>
-                                    <span class="muted small">-</span>
-                                <% } %>
-                            </td>
-                        </tr>
-                    <%
-                            }
-                        } else {
-                    %>
-                        <tr><td colspan="8" class="empty-cell">No refunds yet.</td></tr>
-                    <%
+            <%
+                List<Refund> refunds = (List<Refund>) request.getAttribute("refunds");
+                Map<String, Booking> bookingMap = (Map<String, Booking>) request.getAttribute("bookingMap");
+                if (refunds != null) {
+                    for (Refund r : refunds) {
+                        Booking b = bookingMap != null ? bookingMap.get(r.getBookingId()) : null;
+                        String st = r.getStatus() != null ? r.getStatus().toUpperCase() : "";
+                        String statusText = "APPROVED".equals(st) ? "Transferred" : ("PENDING".equals(st) ? "Ready to transfer" : "Waiting for bank details");
+                        String due = "";
+                        if (!"APPROVED".equals(st) && r.getDueDate() != null) {
+                            long days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), r.getDueDate());
+                            due = "Transfer by " + r.getDueDate() + (days < 0 ? " (" + (-days) + " day(s) overdue)" : " (in " + days + " day(s))");
                         }
-                    %>
+            %>
+                <tr class="pay-card" data-group="<%= h(st) %>">
+                    <td><%= h(r.getRefundId()) %></td>
+                    <td><%= h(r.getBookingId()) %><div class="muted small"><%= h(b != null ? b.getPackageName() : "") %></div></td>
+                    <td><%= h(b != null ? b.getCustomerName() : "") %></td>
+                    <td>RM<%= money(r.getAmount()) %></td>
+                    <td><%= h(r.getReason()) %></td>
+                    <td>
+                        <% if (r.getAccountNumber() != null && !r.getAccountNumber().isEmpty()) { %>
+                            <%= h(r.getBankName()) %><div class="muted small"><%= h(r.getAccountHolder()) %> - <%= h(r.getAccountNumber()) %></div>
+                        <% } else { %><span class="muted small">Waiting for customer</span><% } %>
+                    </td>
+                    <td>
+                        <span class="badge <%= "APPROVED".equals(st) ? "badge-confirmed" : "badge-pending" %>"><%= statusText %></span>
+                        <div class="muted small"><%= "APPROVED".equals(st) ? "Ref " + h(r.getTransferReference()) + " on " + h(r.getTransferredDate()) : h(due) %></div>
+                    </td>
+                    <td>
+                    <% if ("PENDING".equals(st)) { %>
+                        <button type="button" class="btn btn-primary btn-sm"
+                                data-id="<%= h(r.getRefundId()) %>" data-booking="<%= h(r.getBookingId()) %>"
+                                data-cust="<%= h(b != null ? b.getCustomerName() : "") %>"
+                                data-reason="<%= h(r.getReason()) %>" data-due="<%= h(due) %>"
+                                data-amount="<%= money(r.getAmount()) %>" data-bank="<%= h(r.getBankName()) %>"
+                                data-holder="<%= h(r.getAccountHolder()) %>" data-acct="<%= h(r.getAccountNumber()) %>"
+                                onclick="openCompleteRefund(this)">Process</button>
+                    <% } else if ("APPROVED".equals(st) && r.getProofPath() != null) { %>
+                        <a class="btn btn-secondary btn-sm" href="<%= request.getContextPath() %>/<%= h(r.getProofPath()) %>" target="_blank">View receipt</a>
+                    <% } %>
+                    </td>
+                </tr>
+            <%
+                    }
+                }
+            %>
+                <tr id="noRefunds" style="display:none;"><td colspan="8" class="empty-cell">No refunds here.</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -56,8 +56,21 @@ public class AdminDashboardController extends HttpServlet {
                 }
             }
 
+            java.math.BigDecimal netRevenue = java.math.BigDecimal.ZERO;
+            for (Payment p : payments) {
+                if ("APPROVED".equalsIgnoreCase(p.getStatus()) && p.getAmountReceived() != null) {
+                    netRevenue = netRevenue.add(p.getAmountReceived());
+                }
+            }
+
+            int refundsNeedBank = 0;
             int refundsToTransfer = 0;
             for (Refund r : refundDA.findAll()) {
+                if (RefundDA.APPROVED.equalsIgnoreCase(r.getStatus())) {
+                    netRevenue = netRevenue.subtract(r.getAmount());
+                } else if (RefundDA.NEED_BANK.equalsIgnoreCase(r.getStatus())) {
+                    refundsNeedBank++;
+                }
                 if (RefundDA.PENDING.equalsIgnoreCase(r.getStatus())) {
                     refundsToTransfer++;
                 }
@@ -77,6 +90,8 @@ public class AdminDashboardController extends HttpServlet {
             req.setAttribute("receiptsToCheck", receiptsToCheck);
             req.setAttribute("awaitingPayment", awaitingPayment);
             req.setAttribute("refundsToTransfer", refundsToTransfer);
+            req.setAttribute("refundsNeedBank", refundsNeedBank);
+            req.setAttribute("netRevenue", netRevenue);
         } catch (Exception e) {
             req.setAttribute("errorMsg", "Dashboard load error: " + e.getMessage());
         }

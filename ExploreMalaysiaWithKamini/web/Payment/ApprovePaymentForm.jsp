@@ -20,10 +20,9 @@
         <form action="<%= request.getContextPath() %>/PaymentForm" method="post">
             <input type="hidden" name="action" value="approve">
             <input type="hidden" name="paymentId" id="apId">
-            <div class="form-group"><label>Note (optional)</label><input type="text" name="reason" class="form-control"></div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" onclick="toggleModal('approvePaymentModal', false)">Back</button>
-                <button type="submit" class="btn btn-primary">Approve Payment</button>
+                <button type="button" class="btn btn-secondary" onclick="toggleModal('approvePaymentModal', false)">Cancel</button>
+                <button type="submit" class="btn btn-primary">OK</button>
             </div>
         </form>
     </div>

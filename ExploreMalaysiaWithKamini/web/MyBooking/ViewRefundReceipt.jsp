@@ -21,6 +21,9 @@
         document.getElementById('vrBank').innerText = d.bank ? d.bank + ', ' + d.holder + ', ' + d.acct : '-';
         document.getElementById('vrTransferRef').innerText = d.transferRef || (isApproved ? 'Recorded by admin' : '-');
         document.getElementById('vrTransferredDate').innerText = d.transferredDate || '-';
+        const proof = document.getElementById('vrProof');
+        proof.style.display = d.proof ? '' : 'none';
+        proof.href = d.proof ? '<%= request.getContextPath() %>/' + d.proof : '#';
         document.getElementById('vrTransferWrap').style.display = isApproved ? '' : 'none';
         document.getElementById('vrBankForm').style.display = needBank ? 'block' : 'none';
         document.getElementById('vrBankRefundId').value = d.refund;
@@ -41,6 +44,7 @@
             <span id="vrTransferWrap" style="display:none;">
                 <dt>Transfer ref</dt><dd id="vrTransferRef"></dd>
                 <dt>Transferred on</dt><dd id="vrTransferredDate"></dd>
+                <dt>Proof</dt><dd><a id="vrProof" href="#" target="_blank">View transfer proof</a></dd>
             </span>
         </dl>
 
