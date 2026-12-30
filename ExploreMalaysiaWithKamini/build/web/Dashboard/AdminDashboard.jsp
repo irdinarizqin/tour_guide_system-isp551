@@ -133,6 +133,13 @@
                     <a href="<%= request.getContextPath() %>/RefundForm" style="font-weight: 600;">View refunds</a>
                 </div>
             <% } %>
+            <% Integer needBank = (Integer) request.getAttribute("refundsNeedBank");
+               if (needBank != null && needBank > 0) { %>
+                <div class="alert-banner alert-yellow">
+                    <span><strong>Waiting for customers:</strong> <%= needBank %> refund(s) still need bank details.</span>
+                    <a href="<%= request.getContextPath() %>/RefundForm" style="font-weight: 600;">View refunds</a>
+                </div>
+            <% } %>
             <% if (awaitingPayment > 0) { %>
                 <div class="alert-banner alert-yellow">
                     <span><strong>Awaiting customer payment:</strong> <%= awaitingPayment %> booking(s) have no receipt uploaded yet.</span>
@@ -141,6 +148,7 @@
             <% } %>
 
             <div class="stats-grid">
+                <div class="stat-card"><div class="stat-number">RM<%= money((java.math.BigDecimal) request.getAttribute("netRevenue")) %></div><div class="stat-label">Net Revenue</div></div>
                 <div class="stat-card"><div class="stat-number"><%= request.getAttribute("totalCustomers") != null ? request.getAttribute("totalCustomers") : 0 %></div><div class="stat-label">Total Customers</div></div>
                 <div class="stat-card"><div class="stat-number"><%= request.getAttribute("activePackages") != null ? request.getAttribute("activePackages") : 0 %></div><div class="stat-label">Active Packages</div></div>
                 <div class="stat-card"><div class="stat-number"><%= request.getAttribute("totalBookings") != null ? request.getAttribute("totalBookings") : 0 %></div><div class="stat-label">Total Bookings</div></div>

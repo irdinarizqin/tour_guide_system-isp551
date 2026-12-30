@@ -5,15 +5,23 @@
  */
 package controller;
 
+import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.UUID;
 import dao.BookingDA;
 import dao.PaymentDA;
 import dao.RefundDA;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import javax.servlet.ServletException;
+import javax.servlet.annotation.MultipartConfig;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 import model.Booking;
@@ -26,6 +34,7 @@ import model.Refund;
  * Customer (/refund): refund request from RescheduleRefundForm, bank details from ViewRefundReceipt.
  */
 @WebServlet(name = "RefundController", urlPatterns = {"/RefundForm", "/ManageRefunds", "/Refund"})
+@MultipartConfig(maxFileSize = 1024 * 1024 * 5, maxRequestSize = 1024 * 1024 * 6)
 public class RefundController extends HttpServlet {
 
     private final RefundDA refundDA = new RefundDA();
@@ -83,7 +92,31 @@ public class RefundController extends HttpServlet {
                 } else if (transferRef == null || transferRef.trim().isEmpty()) {
                     req.setAttribute("errorMsg", "Enter the bank transaction reference.");
                 } else {
-                    refundDA.completeRefund(refundId, transferRef.trim());
+                    LocalDate date = null;
+                    try {
+                        date = LocalDate.parse(req.getParameter("transferDate"));
+                    } catch (Exception ignored) {
+                        // handled below
+                    }
+                    Part file = req.getPart("proofFile");
+                    if (date == null || date.isAfter(LocalDate.now())) {
+                        req.setAttribute("errorMsg", "Enter a transfer date that is not in the future.");
+                        doGet(req, resp);
+                        return;
+                    }
+                    if (file == null || file.getSize() == 0 || file.getSize() > 2 * 1024 * 1024
+                            || String.valueOf(file.getSubmittedFileName()).toLowerCase().endsWith(".webp")) {
+                        req.setAttribute("errorMsg", "Upload the bank transfer receipt (JPG, PNG or PDF, max 2 MB).");
+                        doGet(req, resp);
+                        return;
+                    }
+                    String proof = saveUpload(file, "refunds");
+                    if (proof == null) {
+                        req.setAttribute("errorMsg", "The receipt must be a JPG, PNG or PDF file.");
+                        doGet(req, resp);
+                        return;
+                    }
+                    refundDA.completeRefund(refundId, transferRef.trim(), date, currentUserId(req), proof);
                     try {
                         bookingDA.updateStatus(r.getBookingId(), "REFUNDED");
                     } catch (SQLException ignored) {
@@ -232,5 +265,24 @@ public class RefundController extends HttpServlet {
 
     private boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
+    }
+
+    /** Returns the relative path to store in the database, or null if the file type is not allowed. */
+    private String saveUpload(Part part, String folder) throws IOException {
+        String name = part.getSubmittedFileName() == null ? "" : part.getSubmittedFileName().toLowerCase();
+        int dot = name.lastIndexOf('.');
+        String ext = dot >= 0 ? name.substring(dot) : "";
+        if (!ext.matches("\\.(jpg|jpeg|png|webp|pdf)")) {
+            return null;
+        }
+        // Generated name: short (fits FILE_PATH) and never taken from the user
+        String fileName = System.currentTimeMillis() + "_" + UUID.randomUUID().toString().substring(0, 8) + ext;
+        // Kept in the user's home folder, so Clean and Build / redeploy does not delete it
+        Path dir = Paths.get(System.getProperty("user.home"), "ExploreMalaysiaUploads", folder);
+        Files.createDirectories(dir);
+        try (InputStream in = part.getInputStream()) {
+            Files.copy(in, dir.resolve(fileName));
+        }
+        return "uploads/" + folder + "/" + fileName;
     }
 }

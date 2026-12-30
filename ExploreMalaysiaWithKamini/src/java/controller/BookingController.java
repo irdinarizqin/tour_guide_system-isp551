@@ -239,6 +239,12 @@ public class BookingController extends HttpServlet {
                 flash(req, "errorMsg", "The number of people can't be changed after payment. Contact Kamini to change it.");
                 return;
             }
+            for (Payment p : paymentDA.findByBooking(b.getBookingId())) {
+                if ("TO CHECK".equalsIgnoreCase(p.getStatus())) {
+                    flash(req, "errorMsg", "Your receipt is being checked, so the number of people can't be changed now.");
+                    return;
+                }
+            }
             Schedule s = scheduleDA.findById(b.getScheduleId());
             if (newPax < 1 || !ScheduleDA.isAvailable(s, newPax - oldPax)) {
                 flash(req, "errorMsg", "There aren't enough seats left for " + newPax + " people on this date.");

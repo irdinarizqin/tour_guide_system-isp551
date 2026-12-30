@@ -36,9 +36,9 @@ public class RefundDA {
             ps.setInt(6, r.getPercentage());
             ps.setString(7, r.getReason());
             ps.setString(8, r.getStatus());
-            ps.setString(9, r.getBankName());
-            ps.setString(10, r.getAccountHolder());
-            ps.setString(11, r.getAccountNumber());
+            ps.setString(9, r.getBankName() == null ? "" : r.getBankName());   // column is NOT NULL
+            ps.setString(10, r.getAccountHolder() == null ? "" : r.getAccountHolder());
+            ps.setString(11, r.getAccountNumber() == null ? "" : r.getAccountNumber());
             ps.setDate(12, java.sql.Date.valueOf(r.getRequestedDate()));
             ps.setDate(13, java.sql.Date.valueOf(r.getDueDate()));
             ps.executeUpdate();
@@ -112,12 +112,15 @@ public class RefundDA {
         }
     }
 
-    public boolean completeRefund(String refundId, String transferRef) throws SQLException {
-        String sql = "UPDATE REFUND SET STATUS='" + APPROVED + "', TRANSFER_REFERENCE=?, TRANSFERRED_DATE=CURRENT_DATE WHERE REFUND_ID=?";
+    public boolean completeRefund(String refundId, String transferRef, LocalDate transferDate, String adminId, String proofPath) throws SQLException {
+        String sql = "UPDATE REFUND SET STATUS='" + APPROVED + "', TRANSFER_REFERENCE=?, TRANSFERRED_DATE=?, ADMIN_ID=?, PROOF_PATH=? WHERE REFUND_ID=?";
         try (Connection c = DBConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, transferRef);
-            ps.setString(2, refundId);
+            ps.setDate(2, java.sql.Date.valueOf(transferDate));
+            ps.setString(3, adminId);
+            ps.setString(4, proofPath);
+            ps.setString(5, refundId);
             return ps.executeUpdate() > 0;
         }
     }
@@ -136,6 +139,9 @@ public class RefundDA {
         r.setAccountNumber(rs.getString("ACCOUNT_NUMBER"));
         java.sql.Date rd = rs.getDate("REQUESTED_DATE");
         if (rd != null) r.setRequestedDate(rd.toLocalDate());
+        java.sql.Date due = rs.getDate("DUE_DATE");
+        if (due != null) r.setDueDate(due.toLocalDate());
+        r.setProofPath(rs.getString("PROOF_PATH"));
         Set<String> cols = getColumnNames(rs);
         if (cols.contains("TRANSFER_REFERENCE")) {
             try {

@@ -8,6 +8,7 @@
 <%@page import="model.Refund"%>
 <%@page import="model.Feedback"%>
 <%@page import="java.util.List"%>
+<%@page import="java.util.Map"%>
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%!
     // Escapes text before it is written into the page, so names with < > & ' " display safely
@@ -109,23 +110,54 @@
                 <div class="alert-banner alert-red"><%= h(request.getAttribute("errorMsg")) %></div>
             <% } %>
 
+            <form action="<%= request.getContextPath() %>/ReportForm" method="get" class="filter-bar no-print">
+                <label>Booked from <input type="date" name="from" class="form-control" value="<%= h(request.getAttribute("from")) %>"></label>
+                <label>to <input type="date" name="to" class="form-control" value="<%= h(request.getAttribute("to")) %>"></label>
+                <button type="submit" class="btn btn-secondary">Apply</button>
+                <a href="<%= request.getContextPath() %>/ReportForm" class="btn btn-secondary">All dates</a>
+            </form>
+            <p class="muted">Period: <%= request.getAttribute("from") != null ? h(request.getAttribute("from")) : "start" %> to <%= request.getAttribute("to") != null ? h(request.getAttribute("to")) : "today" %></p>
+
             <div class="stats-grid">
+                <div class="stat-card"><div class="stat-number">RM<%= money((java.math.BigDecimal) request.getAttribute("netRevenue")) %></div><div class="stat-label">Net Revenue</div></div>
+                <div class="stat-card"><div class="stat-number">RM<%= money((java.math.BigDecimal) request.getAttribute("refundsOwed")) %></div><div class="stat-label">Refunds Still Owed</div></div>
                 <div class="stat-card">
                     <div class="stat-number">RM<%= request.getAttribute("grossRevenue") != null ? money((java.math.BigDecimal) request.getAttribute("grossRevenue")) : "0.00" %></div>
                     <div class="stat-label">Approved Payments</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number">RM<%= request.getAttribute("totalRefunds") != null ? money((java.math.BigDecimal) request.getAttribute("totalRefunds")) : "0.00" %></div>
-                    <div class="stat-label">Refunds Recorded</div>
+                    <div class="stat-label">Refunds Transferred</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number"><%= request.getAttribute("avgRating") != null ? request.getAttribute("avgRating") : "-" %> / 5</div>
                     <div class="stat-label">Average Rating</div>
                 </div>
-                <div class="stat-card">
+                <div class="stat-card no-print">
                     <div class="stat-label" style="margin-bottom:8px;">Print or save as PDF</div>
                     <button type="button" class="btn btn-primary btn-sm btn-block" onclick="window.print()">Print Report</button>
                 </div>
+            </div>
+
+            <div class="panel-card">
+                <h3>Sales by Tour Package</h3>
+                <table>
+                    <thead><tr><th>Package</th><th>Bookings</th><th>Net Revenue</th></tr></thead>
+                    <tbody>
+                    <%
+                        Map<String, java.math.BigDecimal[]> byPackage = (Map<String, java.math.BigDecimal[]>) request.getAttribute("byPackage");
+                        if (byPackage != null && !byPackage.isEmpty()) {
+                            for (Map.Entry<String, java.math.BigDecimal[]> e : byPackage.entrySet()) {
+                    %>
+                        <tr><td><%= h(e.getKey()) %></td><td><%= e.getValue()[0] %></td><td>RM<%= money(e.getValue()[1]) %></td></tr>
+                    <%
+                            }
+                        } else {
+                    %>
+                        <tr><td colspan="3" class="empty-cell">No bookings in this period.</td></tr>
+                    <%  } %>
+                    </tbody>
+                </table>
             </div>
 
             <div class="panel-card">
@@ -178,7 +210,7 @@
                             <td><%= h(r.getRefundId()) %></td>
                             <td><%= h(r.getBookingId()) %></td>
                             <td>RM<%= money(r.getAmount()) %></td>
-                            <td><%= r.getBankName() != null ? h(r.getBankName()) + " - " + h(r.getAccountNumber()) : "-" %></td>
+                            <td><%= r.getBankName() != null && !r.getBankName().isEmpty() ? h(r.getBankName()) + " - " + h(r.getAccountNumber()) : "-" %></td>
                             <td><span class="badge <%= "APPROVED".equals(st) ? "badge-confirmed" : "badge-pending" %>"><%= statusText %></span></td>
                         </tr>
                     <%

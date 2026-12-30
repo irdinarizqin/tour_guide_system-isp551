@@ -105,6 +105,8 @@ public class PaymentDA {
         p.setAmountReceived(rs.getBigDecimal("AMOUNT_RECEIVED"));
         p.setStatus(rs.getString("STATUS"));
         p.setRejectionReason(rs.getString("REJECTION_REASON"));
+        java.sql.Date vd = rs.getDate("VERIFIED_DATE");
+        if (vd != null) p.setVerifiedDate(vd.toLocalDate());
         return p;
     }
 }

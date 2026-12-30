@@ -263,6 +263,9 @@
                                                 data-reason="<%= h(refund.getReason()) %>" data-requested="<%= h(refund.getRequestedDate()) %>"
                                                 data-bank="<%= h(refund.getBankName()) %>" data-holder="<%= h(refund.getAccountHolder()) %>"
                                                 data-acct="<%= h(refund.getAccountNumber()) %>"
+                                                data-transfer-ref="<%= h(refund.getTransferReference()) %>"
+                                                data-transferred-date="<%= h(refund.getTransferredDate()) %>"
+                                                data-proof="<%= h(refund.getProofPath()) %>"
                                                 onclick="closeAllActionMenus(); openRefundReceipt(this);">View Refund Receipt</button>
                                     <% } %>
                                 </div>
