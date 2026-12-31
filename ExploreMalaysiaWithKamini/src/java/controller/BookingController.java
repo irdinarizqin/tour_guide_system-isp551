@@ -90,6 +90,15 @@ public class BookingController extends HttpServlet {
                 }
             }
             req.setAttribute("paymentState", paymentState);
+            // Bookings that already have a review
+            java.util.Set<String> reviewed = new java.util.HashSet<>();
+            dao.FeedbackDA feedbackDA = new dao.FeedbackDA();
+            for (Booking b : bookings) {
+                if (feedbackDA.hasFeedback(b.getBookingId())) {
+                    reviewed.add(b.getBookingId());
+                }
+            }
+        req.setAttribute("reviewed", reviewed);
         } catch (Exception e) {
             req.setAttribute("errorMsg", "Unable to load your bookings: " + e.getMessage());
         }
