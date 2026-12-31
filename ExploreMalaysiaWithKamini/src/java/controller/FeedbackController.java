@@ -1,8 +1,4 @@
-/*
- * To change this license header, choose License Headers in Project Properties.
- * To change this template file, choose Tools | Templates
- * and open the template in the editor.
- */
+
 package controller;
 
 import dao.BookingDA;
@@ -24,7 +20,7 @@ import java.util.List;
  * ReviewForm, WriteReviewForm, SubmitReviewForm.
  * Only completed tours that haven't been reviewed yet can be reviewed.
  */
-@WebServlet(name = "FeedbackController", urlPatterns = {"/ReviewForm", "/Reviews"})
+@WebServlet(name = "FeedbackController", urlPatterns = {"/ReviewForm", "/Reviews", "/reviews"})
 public class FeedbackController extends HttpServlet {
 
     private final FeedbackDA feedbackDA = new FeedbackDA();
