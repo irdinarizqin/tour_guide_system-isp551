@@ -246,8 +246,11 @@
                                     onclick="openPayNow(this)">Pay Now</button>
                         <% } %>
 
-                        <% if ("COMPLETED".equals(st)) { %>
-                            <a href="<%= request.getContextPath() %>/ReviewForm" class="btn btn-primary btn-sm">Write a Review</a>
+                        <% if ("COMPLETED".equals(st)) {
+                       java.util.Set<?> reviewed = (java.util.Set<?>) request.getAttribute("reviewed");
+                       boolean done = reviewed != null && reviewed.contains(b.getBookingId()); %>
+                        <a href="<%= request.getContextPath() %>/ReviewForm"
+                       class="btn btn-sm <%= done ? "btn-secondary" : "btn-primary" %>"><%= done ? "View My Review" : "Write a Review" %></a>
                         <% } %>
 
                         <% if (canCancelPending || refund != null) { %>
