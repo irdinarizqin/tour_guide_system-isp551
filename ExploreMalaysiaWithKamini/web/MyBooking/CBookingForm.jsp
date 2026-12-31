@@ -192,7 +192,12 @@
             %>
                 <div class="panel-card booking-card" data-tab="<%= tab %>">
                     <div class="booking-main">
-                        <div class="tour-img-box booking-thumb">Tour</div>
+                        <% if (b.getImageURL() != null && b.getImageURL().startsWith("Pic/")) { %>
+                        <img class="tour-img-box booking-thumb" style="object-fit:cover;"
+                             src="<%= request.getContextPath() %>/<%= h(b.getImageURL()) %>" alt="Tour">
+                        <% } else { %>
+                            <div class="tour-img-box booking-thumb">Tour</div>
+                        <% } %>
                         <div>
                             <span class="badge <%= badge(st) %>"><%= label(st) %></span>
                             <% if (showChooseDateOrRefund) { %>
