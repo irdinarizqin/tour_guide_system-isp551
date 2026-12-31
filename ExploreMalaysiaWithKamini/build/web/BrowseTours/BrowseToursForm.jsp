@@ -199,7 +199,12 @@
             %>
                 <div class="tour-card">
                     <div>
+                       <% if (p.getImageURL() != null && p.getImageURL().startsWith("Pic/")) { %>
+                        <img class="tour-img-box" style="width:100%; object-fit:cover; display:block;"
+                             src="<%= request.getContextPath() %>/<%= h(p.getImageURL()) %>" alt="<%= h(p.getCategory()) %>">
+                    <% } else { %>
                         <div class="tour-img-box"><%= h(p.getCategory()) %></div>
+                    <% } %>
                         <div class="tour-body">
                             <h3><%= h(p.getTourName()) %></h3>
                             <p class="muted small" style="margin-bottom:8px;"><%= h(p.getDestination()) %> · <%= h(p.getDuration()) %></p>

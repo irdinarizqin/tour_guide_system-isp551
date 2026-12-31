@@ -1820,3 +1820,13 @@ td .tour-img-box,
         break-inside: avoid;
     }
 }
+
+/* Report printing */
+@media print {
+    .sidebar, .no-print { display: none !important; }
+    .app-layout { display: block; }
+    .main-content { margin: 0 !important; width: 100% !important; }
+}
+
+/* Let tall pop-ups scroll */
+#reviewReceiptModal .modal-box, #completeRefundModal .modal-box { max-height: 90vh; overflow-y: auto; }
