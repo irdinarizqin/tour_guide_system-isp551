@@ -93,6 +93,8 @@
         document.getElementById('rrAmount').innerText = 'RM' + d.amount;
         document.getElementById('rrUnpaidRefundNote').style.display = paid ? 'none' : 'block';
         document.getElementById('rrRefundSubmit').disabled = !paid;
+        document.querySelectorAll('#rrRefundForm .form-group, #rrRefundForm p:not(#rrUnpaidRefundNote), #rrRefundSubmit')
+        .forEach(function (el) { el.style.display = paid ? '' : 'none'; });
 
         // Default to "Move to a new date"
         document.getElementById('rrChoiceDate').checked = true;

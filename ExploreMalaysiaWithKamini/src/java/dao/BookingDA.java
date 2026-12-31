@@ -24,7 +24,7 @@ import model.Booking;
 public class BookingDA {
 
     private static final String DETAIL_SQL =
-            "SELECT b.*, c.NAME AS CUST_NAME, p.TOUR_NAME, s.TOUR_DATE "
+            "SELECT b.*, c.NAME AS CUST_NAME, p.TOUR_NAME, p.IMAGE_URL, s.TOUR_DATE "
           + "FROM BOOKING b "
           + "JOIN CUSTOMER c ON b.CUSTOMER_ID = c.ACCOUNT_ID "
           + "JOIN SCHEDULE s ON b.SCHEDULE_ID = s.SCHEDULE_ID "
@@ -181,6 +181,7 @@ public class BookingDA {
         b.setCustomerId(rs.getString("CUSTOMER_ID"));
         b.setCustomerName(rs.getString("CUST_NAME"));
         b.setPackageName(rs.getString("TOUR_NAME"));
+        b.setImageURL(rs.getString("IMAGE_URL"));
         java.sql.Date td = rs.getDate("TOUR_DATE");
         if (td != null) {
             b.setTourDate(td.toLocalDate());
