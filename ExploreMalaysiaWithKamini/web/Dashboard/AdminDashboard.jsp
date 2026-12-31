@@ -69,7 +69,7 @@
 <div class="app-layout">
     <aside class="sidebar">
         <div>
-            <div class="sidebar-brand">Explore Malaysia with Kamini</div>
+            <div class="sidebar-brand"> Malaysia with Kamini</div>
             <ul class="nav-links">
                 <li><a href="<%= request.getContextPath() %>/AdminDashboard" class="active">Dashboard</a></li>
                 <li><a href="<%= request.getContextPath() %>/TourPackageForm">Packages</a></li>
