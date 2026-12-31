@@ -247,7 +247,7 @@
                         <% } %>
 
                         <% if ("COMPLETED".equals(st)) { %>
-                            <a href="<%= request.getContextPath() %>/reviews" class="btn btn-primary btn-sm">Write a Review</a>
+                            <a href="<%= request.getContextPath() %>/ReviewForm" class="btn btn-primary btn-sm">Write a Review</a>
                         <% } %>
 
                         <% if (canCancelPending || refund != null) { %>
